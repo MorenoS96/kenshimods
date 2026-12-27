@@ -21,9 +21,11 @@ local MOD_NAME = "beastforge-weaponry"
 -- Relative paths resolve against the Kenshi install folder, as in automatic-gates.lua.
 local MOD_DATA_FOLDER = "mods/" .. MOD_NAME
 local SETTINGS_NAME = MOD_NAME .. "_settings.txt"
--- io.open can be sandbox-blocked and workshop installs do not sit under mods/,
--- so also try the mod's own folder (the parent of this script's scripts/ dir).
-local SETTINGS_PATHS = { MOD_DATA_FOLDER .. "/" .. SETTINGS_NAME, SETTINGS_NAME }
+-- One candidate path: a KenshiLua script cannot know its own folder, so the
+-- mod folder (MOD_DATA_FOLDER, resolved against the install root) is the only
+-- place to look. io.open can be sandbox-blocked, hence the UtilityT.readFile
+-- fallback for the same file.
+local SETTINGS_PATH = MOD_DATA_FOLDER .. "/" .. SETTINGS_NAME
 
 local FLAGS = {
   ENABLE_BONE_DOG = 1, ENABLE_BEAK_THING = 1, ENABLE_GARRU = 1,
@@ -73,24 +75,19 @@ local function clampNumber(name, value, min, max)
 end
 
 local settingsPath, content
-for _, path in ipairs(SETTINGS_PATHS) do
-  local handle = io.open(path, "r")
-  if handle then
-    content, settingsPath = handle:read("*a"), path
-    handle:close()
-    break
-  end
-  if UtilityT and UtilityT.readFile then
-    local text = UtilityT.readFile(path)
-    if type(text) == "string" and text ~= "" then
-      content, settingsPath = text, path
-      break
-    end
+local handle = io.open(SETTINGS_PATH, "r")
+if handle then
+  content, settingsPath = handle:read("*a"), SETTINGS_PATH
+  handle:close()
+elseif UtilityT and UtilityT.readFile then
+  local text = UtilityT.readFile(SETTINGS_PATH)
+  if type(text) == "string" and text ~= "" then
+    content, settingsPath = text, SETTINGS_PATH
   end
 end
 
 if not settingsPath then
-  logWarn("settings: no settings file at " .. SETTINGS_PATHS[1] .. " or " .. SETTINGS_PATHS[2] .. ", using defaults")
+  logWarn("settings: no settings file at " .. SETTINGS_PATH .. ", using defaults")
 else
   log("settings: read " .. settingsPath)
   -- the grammar validate.sh accepts: KEY=value (spaces around = allowed),
@@ -103,7 +100,7 @@ else
       if FLAGS[key] ~= nil then
         local value = tonumber(raw)
         if value == 0 or value == 1 then config[key] = value
-        else logWarn("settings: " .. key .. "=" .. raw .. " is not 0 or 1, keeping " .. FLAGS[key]) end
+        else logWarn("settings: " .. key .. "=" .. raw .. " is not 0 or 1, keeping " .. config[key]) end
       elseif NUMERIC[key] then
         local value = tonumber(raw)
         if value then config[key] = clampNumber(key, value, NUMERIC[key][2], NUMERIC[key][3])
@@ -117,7 +114,7 @@ else
   end
 end
 
-for key, value in pairs(FLAGS) do reportLine(key .. "=" .. value) end
+for key in pairs(FLAGS) do reportLine(key .. "=" .. config[key]) end
 for key in pairs(NUMERIC) do reportLine(key .. "=" .. config[key]) end
 reportLine("LOG_FILE=" .. config.LOG_FILE)
 reportLine("beastforge-weaponry loaded from " .. (settingsPath or "built-in defaults"))
