@@ -10,7 +10,7 @@ weapon meshes as placeholders until an artist supplies real art.
 
 ## What it adds
 
-| Weapon | Animal | Scrap | Bench | Tier |
+| Weapon | Animal | Scrap (Beastforge item name) | Bench | Tier |
 |---|---|---|---|---|
 | Bone Club | bone dog | Bonedog Scraps ×2 | Bonedog Armour Crafting Bench | early |
 | Bone Spear | bone dog | Bonedog Scraps ×3 | Bonedog Armour Crafting Bench | early |
@@ -22,16 +22,18 @@ weapon meshes as placeholders until an artist supplies real art.
 | Leviathan Greatsword | leviathan | Leviathan Scraps ×8 | Leviathan Armour Crafting Bench | endgame |
 
 Crafting quality scales with **weapon smithing** skill (vanilla mechanic — no Lua
-needed). The weapon list above is the current stub in `records/weapons.json`; the
-full stats (string IDs, damage multipliers, reach, weight, value) and the bench
-records in `records/benches.json` are the next step in the plan.
+needed). The scrap names in the table are the real item names read from
+`BBGoatsBeastforge.mod`; the bench names come from the same file. The list above is
+the current stub in `records/weapons.json` (informal lowercase scrap names, no stats
+yet) — the full records, string IDs, damage multipliers, reach, weight, value and the
+benches in `records/benches.json` are the next step in the plan.
 
 ## Dependency (soft)
 
 - **With Beastforge** (`BBGoatsBeastforge.mod`, Steam Workshop id **3282759164**,
   at `~/.local/share/Steam/steamapps/workshop/content/233860/3282759164/`): the
-  weapons reference Beastforge's existing benches and scrap items above. Nothing is
-  duplicated.
+  weapons craft on Beastforge's existing benches using its existing scrap items.
+  Nothing is duplicated.
 - **Without Beastforge**: `records/benches.json` is specced to carry a standalone
   fallback bench per animal in a new `Beast Weapon Crafting` category, so the mod can
   be built and work on its own. Pick one variant per install — the fallback entries
