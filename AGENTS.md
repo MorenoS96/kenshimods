@@ -16,15 +16,38 @@ mods/<modname>/          # one directory per mod, mirrors the game's mods/ layou
 scripts/validate.sh      # structure check; MUST pass before any PR
 ```
 
+## Environment — Kenshi toolchain is installed on this machine
+
+Absolute paths, all verified to exist:
+
+| What | Path |
+|---|---|
+| Game install | `/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi/` |
+| FCS editor | `/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi/forgotten construction set.exe` |
+| Official FCS manual | `/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi/Using the FCS.pdf` |
+| Mods directory (install target) | `/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi/mods/` |
+| Steam Workshop downloads | `/home/morenoschuenemann/.local/share/Steam/steamapps/workshop/content/233860/` (Beastforge = `3282759164`) |
+| RE_Kenshi loader | `/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi/RE_Kenshi/` |
+| BEEP mod manager | `/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi/beepModManager/kenshi-mod-manager` |
+
+Modding guides in this repo (absolute, so they resolve from any cwd):
+
+- `/home/morenoschuenemann/Projects/kenshimods/docs/mod-basics.md`
+- `/home/morenoschuenemann/Projects/kenshimods/docs/fcs-guide.md`
+- `/home/morenoschuenemann/Projects/kenshimods/docs/kenshilua-scripting.md`
+- `/home/morenoschuenemann/Projects/kenshimods/docs/installed-mods.md`
+
 ## Rules
 
-1. Never touch the game install (`~/.local/share/Steam/...`). Everything
-   happens inside `mods/`.
-2. The environment has no Kenshi, no FCS and no Lua runtime. Do not stop
-   because FCS is unavailable: the agent deliverable is the **record spec**
+1. Never modify the game's `data/` or `save/` folders. Installing a mod for
+   testing means copying a `mods/<name>/` directory into the game's `mods/`
+   directory shown above — that is allowed.
+2. The FCS is a Windows GUI app (runs under Proton) and cannot be driven
+   headlessly; there is no Lua interpreter installed either. Do not stop
+   because of that: the agent deliverable is the **record spec**
    (`records/*.json` describing items/buildings to create), the Lua scripts,
-   the settings file and docs. A human runs FCS later to produce the binary
-   `.mod`. State this in `result.md` if relevant.
+   the settings file and docs. A human runs FCS afterwards to produce the
+   binary `.mod`. Note this in `result.md`.
 3. Every mod directory must have a `AGENTS.md` brief describing the idea.
 4. Completion criterion is checkable: files exist, `./scripts/validate.sh`
    passes, PR opened. A branch with no commits is a failed job — if you must
