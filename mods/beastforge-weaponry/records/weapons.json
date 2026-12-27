@@ -3,13 +3,13 @@
   "soft_dependency": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
   "crafting": "same beastforge benches; quality scales with weapon smithing skill",
   "weapons": [
-    {"name": "Bone Club",        "animal": "bone dog",    "scrap": "bone scraps",      "scrap_count": 2, "tier": "early"},
-    {"name": "Bone Spear",       "animal": "bone dog",    "scrap": "bone scraps",      "scrap_count": 3, "tier": "early"},
-    {"name": "Beak Bone Axe",    "animal": "beak thing",  "scrap": "thick bone scraps","scrap_count": 3, "tier": "early"},
-    {"name": "Tusk Hammer",      "animal": "garru",       "scrap": "tusk scraps",      "scrap_count": 4, "tier": "mid"},
-    {"name": "Chitin Dagger",    "animal": "skimmer",     "scrap": "chitin scraps",    "scrap_count": 2, "tier": "early"},
-    {"name": "Chitin Javelin",   "animal": "skimmer",     "scrap": "chitin scraps",    "scrap_count": 4, "tier": "mid"},
-    {"name": "Shell Mace",       "animal": "swamp turtle","scrap": "shell scraps",     "scrap_count": 3, "tier": "mid"},
-    {"name": "Leviathan Greatsword", "animal": "leviathan","scrap": "leviathan bone",   "scrap_count": 8, "tier": "endgame"}
+    {"name": "Bone Club",        "string_id": "bfw_bone_club",        "animal": "bone dog",      "scrap": "bone scraps",      "scrap_count": 2, "bench": "Bonedog Armour Crafting Bench",   "skill": "weapon smithing", "tier": "early",   "cut_mult": 0.20, "blunt_mult": 0.55, "reach": 18, "weight_kg": 8,  "value": 2600},
+    {"name": "Bone Spear",       "string_id": "bfw_bone_spear",       "animal": "bone dog",      "scrap": "bone scraps",      "scrap_count": 3, "bench": "Bonedog Armour Crafting Bench",   "skill": "weapon smithing", "tier": "early",   "cut_mult": 0.25, "blunt_mult": 0.40, "reach": 26, "weight_kg": 10, "value": 3200},
+    {"name": "Beak Bone Axe",    "string_id": "bfw_beak_bone_axe",    "animal": "beak thing",    "scrap": "thick bone scraps","scrap_count": 3, "bench": "Beakthing Armour Crafting Bench", "skill": "weapon smithing", "tier": "early",   "cut_mult": 0.35, "blunt_mult": 0.80, "reach": 20, "weight_kg": 14, "value": 3800},
+    {"name": "Tusk Hammer",      "string_id": "bfw_tusk_hammer",      "animal": "garru",         "scrap": "tusk scraps",      "scrap_count": 4, "bench": "Garru Armour Crafting Bench",     "skill": "weapon smithing", "tier": "mid",     "cut_mult": 0.20, "blunt_mult": 1.20, "reach": 22, "weight_kg": 22, "value": 5200},
+    {"name": "Chitin Dagger",    "string_id": "bfw_chitin_dagger",    "animal": "skimmer",       "scrap": "chitin scraps",    "scrap_count": 2, "bench": "Skimmer Armour Crafting Bench",   "skill": "weapon smithing", "tier": "early",   "cut_mult": 0.45, "blunt_mult": 0.30, "reach": 14, "weight_kg": 5,  "value": 3400},
+    {"name": "Chitin Javelin",   "string_id": "bfw_chitin_javelin",   "animal": "skimmer",       "scrap": "chitin scraps",    "scrap_count": 4, "bench": "Skimmer Armour Crafting Bench",   "skill": "weapon smithing", "tier": "mid",     "cut_mult": 0.40, "blunt_mult": 0.45, "reach": 30, "weight_kg": 12, "value": 5600},
+    {"name": "Shell Mace",       "string_id": "bfw_shell_mace",       "animal": "swamp turtle",  "scrap": "shell scraps",     "scrap_count": 3, "bench": "Turtle Armour Crafting Bench",    "skill": "weapon smithing", "tier": "mid",     "cut_mult": 0.30, "blunt_mult": 1.10, "reach": 20, "weight_kg": 18, "value": 4900},
+    {"name": "Leviathan Greatsword", "string_id": "bfw_leviathan_greatsword", "animal": "leviathan", "scrap": "leviathan bone","scrap_count": 8, "bench": "Leviathan Armour Crafting Bench", "skill": "weapon smithing", "tier": "endgame", "cut_mult": 1.10, "blunt_mult": 0.50, "reach": 24, "weight_kg": 26, "value": 12000}
   ]
 }
