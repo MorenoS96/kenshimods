@@ -34,6 +34,7 @@ scripts/validate.sh      # structure check; MUST pass before any PR
 
 ```sh
 ./scripts/validate.sh
+./scripts/test-records.py   # checks the records/*.json specs are complete and consistent
 ```
 
 It checks each `mods/<name>/`: has either a `.mod` or `scripts/init/*.lua`;

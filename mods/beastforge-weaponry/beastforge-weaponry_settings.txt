@@ -1,0 +1,42 @@
+# beastforge-weaponry settings
+# Read once at game start (KenshiLua init script) - change a value, restart the game.
+# Any number outside its range clamps to the nearest valid value, same as automatic-gates.
+# Defaults here match the stats in records/weapons.json; the FCS .mod is built with those defaults.
+
+# --- which animals this mod's weapons are enabled for (1 = on, 0 = off) ---
+ENABLE_BONE_DOG=1
+ENABLE_BEAK_THING=1
+ENABLE_GARRU=1
+ENABLE_SKIMMER=1
+ENABLE_SWAMP_TURTLE=1
+ENABLE_LEVIATHAN=1
+
+# --- damage scaling, applied on top of the record stats (0.50 - 2.00) ---
+# 1.00 = as designed: early weapons sit just below their vanilla analogue,
+# leviathan gear is end-game. 2.00 makes beast weapons the strongest in the game.
+DAMAGE_SCALE=1.00
+
+# --- how long beast weapons survive, item hit points (0.50 - 2.00) ---
+DURABILITY_SCALE=1.00
+
+# --- scrap costs, multiplied on each recipe's scrap_count (0.50 - 3.00) ---
+# Rounded to the nearest whole scrap, never below 1. 0.50 halves the grind;
+# 2.00 doubles it (leviathan greatsword then needs scraps from ~4 kills).
+SCRAP_COST_SCALE=1.00
+
+# --- weapon smithing skill level a character needs before a recipe is available ---
+# Clamped 0 - 80. The record also stores a per-weapon requirement; this is the
+# global floor, so a recipe never unlocks below it.
+MIN_SMITHING_SKILL=10
+
+# --- require the beastforge research tab before benches can be built (1 = yes, 0 = no) ---
+RESEARCH_REQUIRED=1
+
+# --- standalone mode ---
+# 0 = use BBgoat's Beastforge scraps and benches (soft dependency, recommended)
+# 1 = define our own scraps and 'Beast Weapon Crafting' benches, for installs without Beastforge
+STANDALONE_MODE=0
+
+# --- logging ---
+# Where the init script writes what it loaded; set to "" to disable logging.
+LOG_FILE=beastforge-weaponry_log.txt

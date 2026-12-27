@@ -12,7 +12,7 @@ for dir in mods/*/; do
 
   for f in "$dir"*settings*.txt; do
     [ -f "$f" ] || continue
-    if grep -vE '^\s*(#|[A-Za-z0-9_]+=.*)$' "$f" >/dev/null; then
+    if grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+=.*)$|^[[:space:]]*$' "$f" >/dev/null; then
       echo "FAIL $name: $f has lines that are not KEY=value or # comments"; fail=1
     fi
   done

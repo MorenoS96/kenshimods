@@ -4,6 +4,12 @@ Goal: **create mods for Kenshi** — data mods (FCS `.mod` files), asset overrid
 
 Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 
+## Mods in development
+
+| Mod | Status |
+|-----|--------|
+| [beastforge-weaponry](mods/beastforge-weaponry/README.md) | Record specs (weapons + benches) done; `.mod` still to be built in FCS |
+
 ## Docs
 
 | Doc | What it covers |
