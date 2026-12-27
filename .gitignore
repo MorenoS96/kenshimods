@@ -1,0 +1,8 @@
+# big binary game assets; .mod data files stay tracked
+*.mesh
+*.dds
+*.ogg
+*.save
+save/
+beepModManager/
+__pycache__/
