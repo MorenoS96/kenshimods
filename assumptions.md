@@ -19,3 +19,10 @@
 - `scripts/validate.sh` rejected `# comment with text` lines (its regex matched
   only a bare `#`), which contradicts AGENTS.md and this job's requirement for
   explanatory comments. Fixed the regex instead of deleting the comments.
+- Review fix: the settings file has one candidate path (`mods/beastforge-weaponry/...`);
+  `UtilityT.readFile` is the fallback for that same path, since a KenshiLua script
+  cannot know its own folder and a bare filename also resolves to the install root.
+- The startup report reads `config`, not the default tables, so it shows the values
+  the settings file actually set.
+- `scripts/test-lua-settings.py` runs the init script in `lupa` (installed here) as a
+  behaviour check; it skips with exit 0 if lupa is missing. Still not the game's LuaJIT.
