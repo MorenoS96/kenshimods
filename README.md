@@ -4,6 +4,21 @@ Goal: **create mods for Kenshi** — data mods (FCS `.mod` files), asset overrid
 
 Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 
+## Validate & test
+
+```sh
+./scripts/validate.sh         # structure check on every mods/<name>/
+./scripts/test-validate.sh    # fixture tests for validate.sh itself
+```
+
+`validate.sh` checks that each mod has a `.mod`, `scripts/init/*.lua` or
+`records/*.json`, that settings files are only `KEY=value` or `#` comment
+lines, and that non-empty Lua files have balanced block keywords.
+`test-validate.sh` builds temp fixture mods in a temp dir, runs `validate.sh`
+against them and prints `PASS`/`FAIL` per case, exiting 0 only when all cases
+pass. A few cases are intentionally red until records validation and the
+Lua/settings fixes land — see the header comment of the script.
+
 ## Docs
 
 | Doc | What it covers |
