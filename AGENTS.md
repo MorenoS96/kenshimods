@@ -14,6 +14,7 @@ mods/<modname>/          # one directory per mod, mirrors the game's mods/ layou
   <settings>.txt         # user tunables, KEY=value lines
   <mirrored data paths>  # asset overrides, e.g. items/... or buildings/...
 scripts/validate.sh      # structure check; MUST pass before any PR
+scripts/test-validate.sh # fixture tests for validate.sh
 ```
 
 ## Environment — Kenshi toolchain is installed on this machine
@@ -53,12 +54,18 @@ Modding guides in this repo (absolute, so they resolve from any cwd):
    passes, PR opened. A branch with no commits is a failed job — if you must
    stop, commit `result.md` explaining the blocker and open the PR anyway.
 
-## Validate
+## Validate & test
 
 ```sh
-./scripts/validate.sh
+./scripts/validate.sh        # structure check; MUST pass before any PR
+./scripts/test-validate.sh   # fixture tests for validate.sh
 ```
 
-It checks each `mods/<name>/`: has either a `.mod` or `scripts/init/*.lua`;
-settings files are only `KEY=value` or `#` comment lines; every Lua file is
-non-empty and its `end`/`then`/`do` blocks balance.
+It checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
+`records/*.json`; settings files are only `KEY=value` or `#` comment lines;
+every non-empty Lua file has balanced `end`/`then`/`do` blocks.
+
+`test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
+with cwd there, and prints `PASS`/`FAIL` per case. All cases pass and pin the
+validator's behaviour (records validation, `KEY = value` settings with `#`
+comments and blank lines, elseif-aware Lua counting, nested settings files).
