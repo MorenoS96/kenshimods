@@ -19,20 +19,47 @@ for dir in mods/*/; do
 
   # Lua block balance: openers are function|if|for|while|do, where a for/while and the
   # do it belongs to count as ONE opener. elseif is not an opener; repeat...until needs
-  # no end. shortcut: strings and comments can still miscount ("end" inside a string) -
-  # upgrade path is a real Lua tokenizer.
+  # no end but repeat and until must pair up. Comments and string literals are stripped
+  # first, so keywords inside them do not count.
+  # shortcut: an unbalanced quote, or a [[ inside a string, still miscounts - the upgrade
+  # path is a real Lua lexer (e.g. a tokenising parser) instead of regex stripping.
   while IFS= read -r lua; do
-    opens=0 ends=0 pending_loop_do=0
-    for tok in $(grep -oE '\b(function|if|elseif|for|while|do|end|repeat)\b' "$lua"); do
-      case "$tok" in
-        function|if) opens=$((opens + 1)) ;;
-        for|while) opens=$((opens + 1)); pending_loop_do=1 ;;
-        do) if [ "$pending_loop_do" -eq 1 ]; then pending_loop_do=0; else opens=$((opens + 1)); fi ;;
-        end) ends=$((ends + 1)) ;;
-      esac
-    done
-    if [ "$opens" -ne "$ends" ]; then
-      echo "FAIL $name: $lua block keywords unbalanced (opens=$opens ends=$ends)"; fail=1
+    err=$(python3 - "$lua" <<'PY'
+import re, sys
+
+src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+src = re.sub(r"--\[\[.*?\]\]", "", src, flags=re.S)   # --[[ block comments ]]
+src = re.sub(r"--[^\n]*", "", src)                    # -- line comments
+src = re.sub(r"\[\[.*?\]\]", "", src, flags=re.S)     # [[ long strings ]]
+src = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', "", src)  # "..." and '...'
+
+opens = ends = pending_loop_do = 0
+for tok in re.findall(r"\b(function|if|elseif|for|while|do|end)\b", src):
+    if tok in ("function", "if"):
+        opens += 1
+    elif tok in ("for", "while"):
+        opens += 1
+        pending_loop_do = 1
+    elif tok == "do":
+        if pending_loop_do:
+            pending_loop_do = 0
+        else:
+            opens += 1
+    elif tok == "end":
+        ends += 1
+    # elseif: neither an opener nor a closer
+
+repeat = len(re.findall(r"\brepeat\b", src))
+until = len(re.findall(r"\buntil\b", src))
+
+if opens != ends:
+    print("block keywords unbalanced (opens=%d ends=%d)" % (opens, ends))
+if repeat != until:
+    print("repeat/until unbalanced (repeat=%d until=%d)" % (repeat, until))
+PY
+)
+    if [ -n "$err" ]; then
+      echo "FAIL $name: $lua $err"; fail=1
     fi
   done < <(find "$dir" -name '*.lua' -size +0)
 
