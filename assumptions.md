@@ -1,0 +1,21 @@
+# assumptions
+
+- No Kenshi, no FCS, no Lua runtime here (AGENTS.md rule 2), so the deliverable
+  is the JSON record spec; a human types it into the FCS to produce the `.mod`.
+- Kenshi weapon "damage" is a multiplier, not a flat number, so stats are given
+  as FCS cut/blunt/pierce multipliers on the vanilla scale, anchored to vanilla
+  gear (Iron Stick, Mercenary Club, Fragment Axe, Nodachi).
+- Recipes gate on the Kenshi **weapon smithing** skill, mirroring Beastforge's
+  armour recipes; the `tier` field (early/mid/endgame) sets the unlock order a
+  human types into the FCS.
+- With Beastforge installed the mod adds recipes to its existing benches rather
+  than building new ones; the `standalone_only` block is used only when Beastforge
+  is absent (`STANDALONE_MODE=1`). Beastforge's string IDs are not public, so
+  standalone scraps are `bfw_scrap_<animal>`.
+- Scrap costs from the seed file are unchanged; the test asserts that.
+- No `scripts/init/*.lua` is written: there is no Lua runtime to test against and
+  the job asked for records + settings. The settings file is the hook a future
+  KenshiLua init script reads.
+- `scripts/validate.sh` rejected `# comment with text` lines (its regex matched
+  only a bare `#`), which contradicts AGENTS.md and this job's requirement for
+  explanatory comments. Fixed the regex instead of deleting the comments.

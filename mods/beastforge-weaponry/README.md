@@ -28,6 +28,24 @@ names, bench, skill, scrap count, cut/blunt multipliers, reach, weight, value an
 `bfw_*` string IDs — live in `records/weapons.json`; the benches themselves are in
 `records/benches.json`.
 
+## Tunables
+
+`beastforge-weaponry_settings.txt` holds the user-facing `KEY=value` tunables. A
+human edits it; a KenshiLua init script reads it once at game start (that script is
+still TODO — see the plan link below). Defaults match the record stats, and any
+number outside its range clamps to the nearest valid value.
+
+| Key | Range | Meaning |
+|---|---|---|
+| `ENABLE_BONE_DOG` … `ENABLE_LEVIATHAN` | 0/1 | Turn one animal's weapons on or off |
+| `DAMAGE_SCALE` | 0.50–2.00 | Multiplier on every weapon's damage |
+| `DURABILITY_SCALE` | 0.50–2.00 | Multiplier on item hit points |
+| `SCRAP_COST_SCALE` | 0.50–3.00 | Multiplier on each recipe's scrap count (rounded, min 1) |
+| `MIN_SMITHING_SKILL` | 0–80 | Global floor on recipe skill requirements |
+| `RESEARCH_REQUIRED` | 0/1 | Require the beastforge research before benches work |
+| `STANDALONE_MODE` | 0/1 | 1 = define our own scraps/benches when Beastforge is missing |
+| `LOG_FILE` | filename | Where the init script logs; empty disables logging |
+
 ## Dependency (soft)
 
 - **With Beastforge** (`BBGoatsBeastforge.mod`, Steam Workshop id **3282759164**,
@@ -81,6 +99,15 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
 6. **Save** — writes to the active `.mod`.
 7. **Test on a clean save.** String IDs and record edits invalidate existing saves;
    always verify on a fresh start (docs/mod-workflow.md step 4).
+
+## Checks
+
+```sh
+./scripts/validate.sh        # repo structure check -> OK
+./scripts/test-validate.sh   # fixture tests for the validator
+./scripts/test-records.py    # records complete, scrap counts match the seed,
+                             # every bench recipe points at a real weapon
+```
 
 Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)
 (at the repo root, per the docs/mod-workflow.md layout convention).

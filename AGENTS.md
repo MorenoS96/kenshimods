@@ -59,6 +59,7 @@ Modding guides in this repo (absolute, so they resolve from any cwd):
 ```sh
 ./scripts/validate.sh        # structure check; MUST pass before any PR
 ./scripts/test-validate.sh   # fixture tests for validate.sh
+./scripts/test-records.py    # checks records/*.json are complete and consistent
 ```
 
 It checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or

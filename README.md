@@ -4,11 +4,18 @@ Goal: **create mods for Kenshi** — data mods (FCS `.mod` files), asset overrid
 
 Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 
+## Mods in development
+
+| Mod | Status |
+|-----|--------|
+| [beastforge-weaponry](mods/beastforge-weaponry/README.md) | Record specs (weapons + benches) done; `.mod` still to be built in FCS |
+
 ## Validate & test
 
 ```sh
 ./scripts/validate.sh         # structure check on every mods/<name>/
 ./scripts/test-validate.sh    # fixture tests for validate.sh itself
+./scripts/test-records.py     # Beastforge Weaponry records are complete and consistent
 ```
 
 `validate.sh` checks that each mod has a `.mod`, `scripts/init/*.lua` or

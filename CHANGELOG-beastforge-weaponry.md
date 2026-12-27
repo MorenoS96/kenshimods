@@ -1,5 +1,16 @@
 # Changelog — Beastforge Weaponry
 
+## 0.3 — settings file and record test (2026-12-27)
+
+- **`mods/beastforge-weaponry_settings.txt`**: 13 `KEY=value` tunables (per-animal
+  enable flags, damage/durability/scrap-cost scales, skill floor, research gate,
+  standalone mode, log file) with declared clamp ranges. A KenshiLua init script
+  reads it; that script is still TODO.
+- **`scripts/test-records.py`**: checks the record specs parse, every weapon has
+  the fields an FCS item record needs, scrap counts still match the seed, bench
+  names referenced by weapons exist, and every settings key is present and inside
+  its range.
+
 ## 0.2 — records complete (2026-12-27)
 
 Still no `beastforge-weaponry.mod` binary (a human builds it in the FCS, see
