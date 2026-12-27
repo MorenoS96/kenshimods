@@ -1,0 +1,15 @@
+{
+  "mod": "beastforge-weaponry",
+  "soft_dependency": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
+  "crafting": "same beastforge benches; quality scales with weapon smithing skill",
+  "weapons": [
+    {"name": "Bone Club",        "animal": "bone dog",    "scrap": "bone scraps",      "scrap_count": 2, "tier": "early"},
+    {"name": "Bone Spear",       "animal": "bone dog",    "scrap": "bone scraps",      "scrap_count": 3, "tier": "early"},
+    {"name": "Beak Bone Axe",    "animal": "beak thing",  "scrap": "thick bone scraps","scrap_count": 3, "tier": "early"},
+    {"name": "Tusk Hammer",      "animal": "garru",       "scrap": "tusk scraps",      "scrap_count": 4, "tier": "mid"},
+    {"name": "Chitin Dagger",    "animal": "skimmer",     "scrap": "chitin scraps",    "scrap_count": 2, "tier": "early"},
+    {"name": "Chitin Javelin",   "animal": "skimmer",     "scrap": "chitin scraps",    "scrap_count": 4, "tier": "mid"},
+    {"name": "Shell Mace",       "animal": "swamp turtle","scrap": "shell scraps",     "scrap_count": 3, "tier": "mid"},
+    {"name": "Leviathan Greatsword", "animal": "leviathan","scrap": "leviathan bone",   "scrap_count": 8, "tier": "endgame"}
+  ]
+}
