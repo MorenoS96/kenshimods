@@ -112,8 +112,11 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
 ./scripts/test-records.py    # records complete, scrap counts match the seed,
                              # each weapon's bench exists in records/benches.json,
                              # the settings keys match the keys the init Lua reads,
-                             # and every weapon's placeholder mesh exists in the
-                             # installed game (skipped if the game is not installed)
+                             # and every weapon's placeholder mesh and every
+                             # standalone bench mesh exists in the installed game
+                             # (skipped if the game is not installed; the six armour
+                             # benches point at the Workshop Beastforge mod folder and
+                             # are not checked)
 ```
 
 Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)

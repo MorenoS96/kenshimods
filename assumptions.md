@@ -31,7 +31,13 @@
   FLAGS, NUMERIC), so the script's own variables are not mistaken for tunables.
 - The mesh check uses the absolute game path from AGENTS.md and is skipped when that
   folder does not exist, so the test still passes without the game installed.
-- Only weapon meshes are checked; bench meshes point at BBgoat paths that do not
-  resolve on this machine because Beastforge ships as a binary `.mod`, not loose files.
+- Weapon meshes and the six standalone bench meshes are checked; the six armour bench
+  meshes are skipped because they point at `./mods/BBGoatsBeastforge/Buildings/Meshes/`,
+  which lives in the Steam Workshop download (id 3282759164) rather than under the
+  game's `mods/` folder. Beastforge does ship those meshes as loose files; they are
+  just not in the game install directory the check uses.
+- The review asked for the wrong bench-mesh justification to be corrected in
+  assumptions.md as well as the code comment and CHANGELOG, so this step touched that
+  file even though the original step listed a narrower file set.
 - The CHANGELOG 0.3 line "that script is still TODO" was pointed at 0.4, since the
   init script now exists.

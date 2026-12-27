@@ -6,7 +6,8 @@ they parse, every weapon has the fields an FCS item record needs, the scrap
 counts still match the seed, every weapon's bench exists in records/benches.json,
 the settings file only contains declared tunables in their clamped ranges, the
 init Lua reads exactly the keys the settings file defines, and every weapon's
-placeholder mesh is a real file in the installed game.
+placeholder mesh and every standalone bench mesh is a real file in the installed
+game.
 
 Run: ./scripts/test-records.py
 """
@@ -82,8 +83,6 @@ if os.path.isdir(GAME):
         mesh = os.path.normpath(w["mesh"].replace("\\", "/"))
         check(os.path.isfile(os.path.join(GAME, mesh)),
               f"{w['name']}: placeholder mesh {w['mesh']} is not in the game install")
-    # bench meshes are NOT checked: they point at BBgoat paths that do not resolve
-    # here, because Beastforge is not installed as loose files.
 
 with open(f"{MOD}/records/benches.json") as f:
     benches = json.load(f)["benches"]
@@ -100,6 +99,18 @@ for b in benches:
     bench_names.add(b["name"])
 check(all(w["bench"] in bench_names for w in weapons),
       "some weapon points at a bench that is not in records/benches.json")
+
+# shortcut: the six armour benches point at ./mods/BBGoatsBeastforge/Buildings/Meshes/,
+# which lives in the Steam Workshop download (id 3282759164), not under the game's
+# mods/ folder, so those six paths are skipped; the six standalone benches use vanilla
+# smithy meshes and are checked.
+if os.path.isdir(GAME):
+    for b in benches:
+        if b["mesh"].startswith("./mods/BBGoatsBeastforge"):
+            continue
+        mesh = os.path.normpath(b["mesh"].replace("\\", "/"))
+        check(os.path.isfile(os.path.join(GAME, mesh)),
+              f"bench {b['name']}: mesh {b['mesh']} is not in the game install")
 
 settings = {}
 with open(f"{MOD}/beastforge-weaponry_settings.txt") as f:

@@ -14,7 +14,10 @@
 - **test-records.py**: settings/Lua key coverage (the keys the init script reads must
   equal the `KEY=` lines in the settings file); weapon placeholder meshes checked
   against the installed game, silently skipped when the game folder is missing (bench
-  meshes are not checked — they point at Beastforge paths that are not installed here);
+  meshes are checked too — the six standalone benches use vanilla smithy meshes that
+  exist in the install, while the six armour benches point at the Beastforge mod's own
+  mesh folder (Workshop id 3282759164), which is not under the game's mods/ directory,
+  so those six paths are skipped;
   and an explicit "exactly one endgame weapon, the Leviathan Greatsword" assertion in
   place of the fragile `max(weapons, key=lambda w: w["tier"] == "endgame")` line.
 - **README / AGENTS.md**: the tunables table now says which keys are applied in the
