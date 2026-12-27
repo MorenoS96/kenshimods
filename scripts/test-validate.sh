@@ -44,9 +44,12 @@ run_validate 1
 check 1 1 '^FAIL emptymod: needs a \.mod file, scripts/init/\*\.lua or records/\*\.json$'
 
 # 2. mod with only a valid records/x.json -> OK
+# The record is a complete weapon record, not a stub: once records/*.json are
+# validated (subtask 2) these fixtures must still be green, so they have to
+# satisfy the documented contract in docs/plans/beastforge-weaponry-records-and-validator.md.
 fixture 2 jsonmod
 mkdir -p "$TMP/2/mods/jsonmod/records"
-printf '{"weapons":[{"bench":"workbench"}]}' > "$TMP/2/mods/jsonmod/records/x.json"
+printf '{"weapons":[{"name":"Bone Club","string_id":"bfw_bone_club","scrap":"Bonedog Scraps","scrap_count":2,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":0.15,"blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/2/mods/jsonmod/records/x.json"
 run_validate 2
 check 2 0 '^OK$'
 
@@ -73,9 +76,11 @@ run_validate 5
 check 5 1 '^FAIL junksettings: mods/junksettings/settings\.txt has lines that are not KEY=value or # comments$'
 
 # 6. settings line 'damage_scale = 1.5' (spaces around =) -> OK (RED: currently FAILs)
+# Evidence is a dummy .mod, not an empty records array, so the future records
+# validator has nothing to reject.
 fixture 6 spacesettings
-mkdir -p "$TMP/6/mods/spacesettings/records"
-printf '{"weapons":[]}' > "$TMP/6/mods/spacesettings/records/x.json"
+printf '' > "$TMP/6/mods/spacesettings/spacesettings.mod"
+printf 'damage_scale = 1.5\n' > "$TMP/6/mods/spacesettings/settings.txt"
 printf 'damage_scale = 1.5\n' > "$TMP/6/mods/spacesettings/settings.txt"
 run_validate 6
 check 6 0 '^OK$'
@@ -96,16 +101,17 @@ check 8 1 '^FAIL unbalanced: mods/unbalanced/scripts/init/x\.lua block keywords 
 
 # 9. empty .lua file -> skipped, no FAIL
 fixture 9 emptylua
-mkdir -p "$TMP/9/mods/emptylua/records" "$TMP/9/mods/emptylua/scripts"
-printf '{"weapons":[]}' > "$TMP/9/mods/emptylua/records/x.json"
+mkdir -p "$TMP/9/mods/emptylua/scripts"
+printf '' > "$TMP/9/mods/emptylua/emptylua.mod"
 printf '' > "$TMP/9/mods/emptylua/scripts/empty.lua"
 run_validate 9
 check 9 0 '^OK$'
 
 # 10. settings file nested in a subdirectory of the mod dir is checked -> FAIL (RED)
+# The FAIL must come from the nested settings file, so the mod's other content is clean.
 fixture 10 nestedsettings
-mkdir -p "$TMP/10/mods/nestedsettings/records" "$TMP/10/mods/nestedsettings/sub"
-printf '{"weapons":[]}' > "$TMP/10/mods/nestedsettings/records/x.json"
+mkdir -p "$TMP/10/mods/nestedsettings/sub"
+printf '' > "$TMP/10/mods/nestedsettings/nestedsettings.mod"
 printf 'hello world\n' > "$TMP/10/mods/nestedsettings/sub/settings.txt"
 run_validate 10
 check 10 1 '^FAIL nestedsettings:.*sub/settings\.txt'
