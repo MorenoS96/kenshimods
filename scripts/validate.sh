@@ -20,37 +20,49 @@ for dir in mods/*/; do
   # Lua block balance: openers are function|if|for|while|do, where a for/while and the
   # do it belongs to count as ONE opener. elseif is not an opener; repeat...until needs
   # no end but repeat and until must pair up. Comments and string literals are stripped
-  # first, so keywords inside them do not count.
-  # shortcut: an unbalanced quote, or a [[ inside a string, still miscounts - the upgrade
-  # path is a real Lua lexer (e.g. a tokenising parser) instead of regex stripping.
+  # first, so keywords inside them do not count. Stripping happens in ONE left-to-right
+  # pass, in the order a Lua lexer reads, so a -- inside a string is not a line comment
+  # and a `do` in a multi-line for header still belongs to that for (a stack pairs each
+  # do with the innermost open for/while rather than a single flag).
+  # shortcut: regex stripping still miscounts a file with an unbalanced quote (the open
+  # quote swallows the rest of the file) and does not know --[==[ ... ]==] comments - the
+  # upgrade path is a real Lua lexer (e.g. lupa or a tokenising parser) instead of regex.
   while IFS= read -r lua; do
     err=$(python3 - "$lua" <<'PY'
 import re, sys
 
 src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-src = re.sub(r"--\[\[.*?\]\]", "", src, flags=re.S)   # --[[ block comments ]]
-src = re.sub(r"--[^\n]*", "", src)                    # -- line comments
-src = re.sub(r"\[\[.*?\]\]", "", src, flags=re.S)     # [[ long strings ]]
-src = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', "", src)  # "..." and '...'
+SKIP = re.compile(r"--\[\[.*?\]\]|--[^\n]*|\[\[.*?\]\]|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", re.S)
+code, pos = [], 0
+for m in SKIP.finditer(src):
+    code.append(src[pos:m.start()])
+    pos = m.end()
+code.append(src[pos:])
+code = "".join(code)
 
-opens = ends = pending_loop_do = 0
-for tok in re.findall(r"\b(function|if|elseif|for|while|do|end)\b", src):
+stack = []   # open blocks; a for/while is marked once its do has been seen
+opens = ends = 0
+for tok in re.findall(r"\b(function|if|elseif|for|while|do|end)\b", code):
     if tok in ("function", "if"):
+        stack.append("block")
         opens += 1
     elif tok in ("for", "while"):
+        stack.append(["loop", False])
         opens += 1
-        pending_loop_do = 1
     elif tok == "do":
-        if pending_loop_do:
-            pending_loop_do = 0
+        if stack and isinstance(stack[-1], list) and not stack[-1][1]:
+            stack[-1][1] = True   # this do closes the for/while header, not a new block
         else:
+            stack.append("block")
             opens += 1
     elif tok == "end":
         ends += 1
+        if stack:
+            stack.pop()
     # elseif: neither an opener nor a closer
 
-repeat = len(re.findall(r"\brepeat\b", src))
-until = len(re.findall(r"\buntil\b", src))
+repeat = len(re.findall(r"\brepeat\b", code))
+until = len(re.findall(r"\buntil\b", code))
 
 if opens != ends:
     print("block keywords unbalanced (opens=%d ends=%d)" % (opens, ends))
