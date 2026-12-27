@@ -21,6 +21,9 @@ Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 `validate.sh` checks that each mod has a `.mod`, `scripts/init/*.lua` or
 `records/*.json`, that settings files are only `KEY=value` or `#` comment
 lines, and that non-empty Lua files have balanced block keywords.
+`test-records.py` also checks settings/Lua key coverage (every `KEY` in the settings
+file is read by the init script, and vice versa) and that each weapon's placeholder
+mesh exists in the installed game.
 `test-validate.sh` builds temp fixture mods in a temp dir, runs `validate.sh`
 against them and prints `PASS`/`FAIL` per case, exiting 0 only when all cases
 pass. All cases currently pass and pin the validator's behaviour.

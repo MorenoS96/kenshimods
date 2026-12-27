@@ -31,20 +31,24 @@ names, bench, skill, scrap count, cut/blunt multipliers, reach, weight, value an
 ## Tunables
 
 `beastforge-weaponry_settings.txt` holds the user-facing `KEY=value` tunables. A
-human edits it; a KenshiLua init script reads it once at game start (that script is
-still TODO — see the plan link below). Defaults match the record stats, and any
-number outside its range clamps to the nearest valid value.
+human edits it; `scripts/init/beastforge-weaponry.lua` (the settings reader) reads
+it once at game start, clamps any number outside its range to the nearest valid
+value and writes what it loaded to `LOG_FILE`. Defaults match the record stats.
 
-| Key | Range | Meaning |
-|---|---|---|
-| `ENABLE_BONE_DOG` … `ENABLE_LEVIATHAN` | 0/1 | Turn one animal's weapons on or off |
-| `DAMAGE_SCALE` | 0.50–2.00 | Multiplier on every weapon's damage |
-| `DURABILITY_SCALE` | 0.50–2.00 | Multiplier on item hit points |
-| `SCRAP_COST_SCALE` | 0.50–3.00 | Multiplier on each recipe's scrap count (rounded, min 1) |
-| `MIN_SMITHING_SKILL` | 0–80 | Global floor on recipe skill requirements |
-| `RESEARCH_REQUIRED` | 0/1 | Require the beastforge research before benches work |
-| `STANDALONE_MODE` | 0/1 | 1 = define our own scraps/benches when Beastforge is missing |
-| `LOG_FILE` | filename | Where the init script logs; empty disables logging |
+KenshiLua has no setters for item records or craft recipes, so most of these are
+record-level knobs the human types into the FCS when building the `.mod`; the
+script reads, clamps and reports them so the human knows what to type.
+
+| Key | Range | Meaning | Where the value takes effect |
+|---|---|---|---|
+| `ENABLE_BONE_DOG` … `ENABLE_LEVIATHAN` | 0/1 | Turn one animal's weapons on or off | FCS record — build only that animal's weapon items |
+| `DAMAGE_SCALE` | 0.50–2.00 | Multiplier on every weapon's damage | FCS record — baked into the cut/blunt/pierce stats |
+| `DURABILITY_SCALE` | 0.50–2.00 | Multiplier on item hit points | FCS record — baked into the item stats |
+| `SCRAP_COST_SCALE` | 0.50–3.00 | Multiplier on each recipe's scrap count (rounded, min 1) | FCS record — baked into the craft links |
+| `MIN_SMITHING_SKILL` | 0–80 | Global floor on recipe skill requirements | FCS record — baked into the craft links |
+| `RESEARCH_REQUIRED` | 0/1 | Require the beastforge research before benches work | FCS record — baked into the research entries |
+| `STANDALONE_MODE` | 0/1 | 1 = define our own scraps/benches when Beastforge is missing | Reported only — the script prints it; the human picks which bench set to build |
+| `LOG_FILE` | filename | Where the init script logs; empty disables logging | Script only — it is where the report is written |
 
 ## Dependency (soft)
 
@@ -59,9 +63,9 @@ number outside its range clamps to the nearest valid value.
 
 > Both record files are complete: `records/weapons.json` (8 weapon records with
 > stats) and `records/benches.json` (6 Beastforge bench references + 6
-> `standalone_only` fallback benches). What is still TODO: real meshes (vanilla
-> placeholder meshes), the `.mod` binary (human step in the FCS) and any Lua
-> companion scripts. See
+> `standalone_only` fallback benches), and `scripts/init/beastforge-weaponry.lua`
+> reads and reports the settings file. What is still TODO: real meshes (the records
+> use vanilla placeholder meshes) and the `.mod` binary (human step in the FCS). See
 > [docs/plans/beastforge-weaponry-records-and-validator.md](../docs/plans/beastforge-weaponry-records-and-validator.md).
 
 ## Load order
@@ -106,7 +110,13 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
 ./scripts/validate.sh        # repo structure check -> OK
 ./scripts/test-validate.sh   # fixture tests for the validator
 ./scripts/test-records.py    # records complete, scrap counts match the seed,
-                             # every bench recipe points at a real weapon
+                             # each weapon's bench exists in records/benches.json,
+                             # the settings keys match the keys the init Lua reads,
+                             # and every weapon's placeholder mesh and every
+                             # standalone bench mesh exists in the installed game
+                             # (skipped if the game is not installed; the six armour
+                             # benches point at the Workshop Beastforge mod folder and
+                             # are not checked)
 ```
 
 Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)

@@ -3,12 +3,16 @@
 
 No Kenshi or FCS here, so the JSON records are the deliverable: this makes sure
 they parse, every weapon has the fields an FCS item record needs, the scrap
-counts still match the seed, every bench recipe points at a weapon that exists,
-and the settings file only contains declared tunables in their clamped ranges.
+counts still match the seed, every weapon's bench exists in records/benches.json,
+the settings file only contains declared tunables in their clamped ranges, the
+init Lua reads exactly the keys the settings file defines, and every weapon's
+placeholder mesh and every standalone bench mesh is a real file in the installed
+game.
 
 Run: ./scripts/test-records.py
 """
 import json
+import os
 import re
 import sys
 
@@ -33,6 +37,8 @@ SETTINGS_RANGE = {
     "SCRAP_COST_SCALE": (0.5, 3.0),
     "MIN_SMITHING_SKILL": (0, 80),
 }
+GAME = "/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi"
+LUA = f"{MOD}/scripts/init/beastforge-weaponry.lua"
 
 errors = []
 
@@ -65,8 +71,18 @@ for w in weapons:
     check(w.get("mesh", "").lower().endswith(".mesh"), f"{name}: mesh is not a .mesh path")
 
 check({w["animal"] for w in weapons} == ANIMALS, "weapon animals do not cover all six animals")
-check(max(weapons, key=lambda w: w["tier"] == "endgame")["name"] == "Leviathan Greatsword",
-      "the endgame tier should be the Leviathan Greatsword")
+endgame = [w["name"] for w in weapons if w.get("tier") == "endgame"]
+check(len(endgame) == 1 and endgame[0] == "Leviathan Greatsword",
+      f"expected exactly one endgame weapon, the Leviathan Greatsword, got {endgame}")
+
+# shortcut: skipped silently when the game is not installed, so the test still passes
+# on machines without Kenshi. Upgrade path: vendor the meshes in the mod folder and
+# check them against mods/beastforge-weaponry/items/... instead.
+if os.path.isdir(GAME):
+    for w in weapons:
+        mesh = os.path.normpath(w["mesh"].replace("\\", "/"))
+        check(os.path.isfile(os.path.join(GAME, mesh)),
+              f"{w['name']}: placeholder mesh {w['mesh']} is not in the game install")
 
 with open(f"{MOD}/records/benches.json") as f:
     benches = json.load(f)["benches"]
@@ -83,6 +99,18 @@ for b in benches:
     bench_names.add(b["name"])
 check(all(w["bench"] in bench_names for w in weapons),
       "some weapon points at a bench that is not in records/benches.json")
+
+# shortcut: the six armour benches point at ./mods/BBGoatsBeastforge/Buildings/Meshes/,
+# which lives in the Steam Workshop download (id 3282759164), not under the game's
+# mods/ folder, so those six paths are skipped; the six standalone benches use vanilla
+# smithy meshes and are checked.
+if os.path.isdir(GAME):
+    for b in benches:
+        if b["mesh"].startswith("./mods/BBGoatsBeastforge"):
+            continue
+        mesh = os.path.normpath(b["mesh"].replace("\\", "/"))
+        check(os.path.isfile(os.path.join(GAME, mesh)),
+              f"bench {b['name']}: mesh {b['mesh']} is not in the game install")
 
 settings = {}
 with open(f"{MOD}/beastforge-weaponry_settings.txt") as f:
@@ -105,6 +133,17 @@ for key, (lo, hi) in SETTINGS_RANGE.items():
             errors.append(f"{key}={settings[key]} is not a number")
 check(settings.get("RESEARCH_REQUIRED") in ("0", "1"), "RESEARCH_REQUIRED must be 0 or 1")
 check(settings.get("STANDALONE_MODE") in ("0", "1"), "STANDALONE_MODE must be 0 or 1")
+
+# key drift: the init script must read exactly the keys the settings file defines,
+# otherwise a user edits a tunable that nothing ever reads
+lua = open(LUA).read()
+lua_body = re.sub(r"--[^\n]*", "", lua)  # Lua line comments are not key references
+lua_locals = set(re.findall(r"local\s+([A-Z][A-Z0-9_]+)", lua_body))  # the script's own variables
+lua_keys = {k for k in re.findall(r"[A-Z][A-Z0-9_]+", lua_body) if k not in lua_locals}
+for key in sorted(set(settings) - lua_keys):
+    errors.append(f"settings key {key} is never read by {LUA}")
+for key in sorted(lua_keys - set(settings)):
+    errors.append(f"{LUA} reads {key}, which the settings file does not define")
 
 if errors:
     print("FAIL")
