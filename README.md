@@ -10,6 +10,21 @@ Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 |-----|--------|
 | [beastforge-weaponry](mods/beastforge-weaponry/README.md) | Record specs (weapons + benches) done; `.mod` still to be built in FCS |
 
+## Validate & test
+
+```sh
+./scripts/validate.sh         # structure check on every mods/<name>/
+./scripts/test-validate.sh    # fixture tests for validate.sh itself
+./scripts/test-records.py     # Beastforge Weaponry records are complete and consistent
+```
+
+`validate.sh` checks that each mod has a `.mod`, `scripts/init/*.lua` or
+`records/*.json`, that settings files are only `KEY=value` or `#` comment
+lines, and that non-empty Lua files have balanced block keywords.
+`test-validate.sh` builds temp fixture mods in a temp dir, runs `validate.sh`
+against them and prints `PASS`/`FAIL` per case, exiting 0 only when all cases
+pass. All cases currently pass and pin the validator's behaviour.
+
 ## Docs
 
 | Doc | What it covers |

@@ -1,102 +1,113 @@
 # Beastforge Weaponry
 
-Weapons made from animal scraps, built on top of [BBgoat's Beastforge](https://steamcommunity.com/workshop/filedetails/?id=3282759164)
-(Steam Workshop id 3282759164). Beastforge gives you armour from the scraps of
-beak things, bonedogs, garru, skimmers, swamp turtles and leviathans; this mod
-adds the weapons those same scraps can make, crafted on the same benches,
-researched in the same `beastforge` tab.
+Weapons made from the same animal scraps that BBgoat's Beastforge uses for armour.
+Beastforge ships armour only; this mod adds the weapon half, on the same benches,
+with the same "decent, not economy-breaking" balance.
 
-## Files
+**Status:** record spec only. The binary `beastforge-weaponry.mod` is produced by a
+human in the FCS (AGENTS.md rule 2), and no meshes ship here — weapons reuse vanilla
+weapon meshes as placeholders until an artist supplies real art.
 
-| File | What it is |
-|---|---|
-| `records/weapons.json` | The 8 weapon item records, full stats (this is the deliverable) |
-| `records/benches.json` | The per-animal benches and the recipes added to them |
-| `beastforge-weaponry_settings.txt` | User tunables, `KEY=value` (see below) |
-| `AGENTS.md` | Mod brief — the idea and design constraints |
+## What it adds
 
-There is no `beastforge-weaponry.mod` yet: this environment has no Kenshi, no
-FCS and no Lua runtime. A human opens the FCS, creates `beastforge-weaponry.mod`
-with the core game files loaded, and types in the records from `records/*.json`
-(items → weapons, buildings → benches). The JSON is written in FCS field names
-so it maps 1:1 onto what you type in.
+| Weapon | Animal | Scrap (Beastforge item name) | Bench | Tier |
+|---|---|---|---|---|
+| Bone Club | bone dog | Bonedog Scraps ×2 | Bonedog Armour Crafting Bench | early |
+| Bone Spear | bone dog | Bonedog Scraps ×3 | Bonedog Armour Crafting Bench | early |
+| Beak Bone Axe | beak thing | Beakthing Scraps ×3 | Beakthing Armour Crafting Bench | early |
+| Chitin Dagger | skimmer | Skimmer Scraps ×2 | Skimmer Armour Crafting Bench | early |
+| Tusk Hammer | garru | Garru Scraps ×4 | Garru Armour Crafting Bench | mid |
+| Chitin Javelin | skimmer | Skimmer Scraps ×4 | Skimmer Armour Crafting Bench | mid |
+| Shell Mace | swamp turtle | Swamp Turtle Scraps ×3 | Turtle Armour Crafting Bench | mid |
+| Leviathan Greatsword | leviathan | Leviathan Scraps ×8 | Leviathan Armour Crafting Bench | endgame |
 
-## How it works
-
-1. Kill beak things, bonedogs, garru, skimmers, swamp turtles, leviathans →
-   loot scraps (Beastforge's death drops, nothing new).
-2. Research the six `Beast Weaponry` entries in the beastforge tab on a level 1
-   research bench.
-3. Build a bench from the **Beast Armour Crafting** building category (the same
-   benches as the armour; the weapon recipes ride on them, and you scroll bench
-   types with the arrows). Benches can be built indoors *and* outdoors, so a
-   hunter crafts on the go.
-4. Craft at the bench. Quality scales with the **Weapon Smith** skill, exactly
-   as Beastforge armour scales with Armour Smith.
-
-The weapons sit just below their vanilla analogue. A Bone Club is a cheaper,
-lighter Iron Stick; a Leviathan Greatsword is an end-game Nodachi that needs
-scraps from several leviathan kills. Nothing here is meant to break the economy.
-
-## The weapons
-
-Stats are FCS multipliers on the vanilla scale (Iron Club 0.10/0.70, Katana
-1.00/0.00, Nodachi 1.20/0.00, Fragment Axe 0.30/1.80).
-
-| Weapon | Scrap (count) | Skill | Cut | Blunt | Bleed | Weight | Reach | Durability | Value |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Bone Club | bone scraps (2) | 10 | 0.10 | 0.62 | 0.25x | 6 kg | 18 | 110 hp | 180 |
-| Bone Spear | bone scraps (3) | 15 | 0.42 | 0.34 | 0.85x | 6 kg | 30 | 120 hp | 260 |
-| Beak Bone Axe | thick bone scraps (3) | 20 | 0.30 | 1.25 | 0.85x | 13 kg | 19 | 150 hp | 420 |
-| Tusk Hammer | tusk scraps (4) | 30 | 0.15 | 1.15 | 0.35x | 14 kg | 17 | 190 hp | 620 |
-| Chitin Dagger | chitin scraps (2) | 12 | 0.72 | 0.05 | 1.05x | 2 kg | 14 | 90 hp | 240 |
-| Chitin Javelin | chitin scraps (4) | 25 | 0.62 | 0.32 | 1.00x | 4 kg | 26 | 140 hp | 400 |
-| Shell Mace | shell scraps (3) | 25 | 0.25 | 0.98 | 0.45x | 9 kg | 18 | 170 hp | 430 |
-| Leviathan Greatsword | leviathan bone (8) | 45 | 1.28 | 0.12 | 1.25x | 13 kg | 24 | 280 hp | 1600 |
-
-Skill = Weapon Smith level the recipe unlocks at. Strength required is the
-Kenshi combat-speed threshold, `max(weight, 40 * blunt mult)`. Durability is the
-item hit-point field; vanilla weapons don't visibly wear, so set it high if you
-want beast weapons to be unbreakable.
+Crafting quality scales with **weapon smithing** skill (vanilla mechanic — no Lua
+needed). The scrap names in the table are the real item names read from
+`BBGoatsBeastforge.mod`; the bench names come from the same file. The full records — real scrap
+names, bench, skill, scrap count, cut/blunt multipliers, reach, weight, value and
+`bfw_*` string IDs — live in `records/weapons.json`; the benches themselves are in
+`records/benches.json`.
 
 ## Tunables
 
-`beastforge-weaponry_settings.txt` is read at game start (the automatic-gates
-pattern: out-of-range numbers clamp to the nearest valid value, changes need a
-restart).
+`beastforge-weaponry_settings.txt` holds the user-facing `KEY=value` tunables. A
+human edits it; a KenshiLua init script reads it once at game start (that script is
+still TODO — see the plan link below). Defaults match the record stats, and any
+number outside its range clamps to the nearest valid value.
 
 | Key | Range | Meaning |
 |---|---|---|
-| `ENABLE_<ANIMAL>` | 0/1 | Turn a single animal's weapons on or off |
+| `ENABLE_BONE_DOG` … `ENABLE_LEVIATHAN` | 0/1 | Turn one animal's weapons on or off |
 | `DAMAGE_SCALE` | 0.50–2.00 | Multiplier on every weapon's damage |
 | `DURABILITY_SCALE` | 0.50–2.00 | Multiplier on item hit points |
-| `SCRAP_COST_SCALE` | 0.50–3.00 | Multiplier on scrap counts (rounded, min 1) |
+| `SCRAP_COST_SCALE` | 0.50–3.00 | Multiplier on each recipe's scrap count (rounded, min 1) |
 | `MIN_SMITHING_SKILL` | 0–80 | Global floor on recipe skill requirements |
 | `RESEARCH_REQUIRED` | 0/1 | Require the beastforge research before benches work |
 | `STANDALONE_MODE` | 0/1 | 1 = define our own scraps/benches when Beastforge is missing |
 | `LOG_FILE` | filename | Where the init script logs; empty disables logging |
 
+## Dependency (soft)
+
+- **With Beastforge** (`BBGoatsBeastforge.mod`, Steam Workshop id **3282759164**,
+  at `~/.local/share/Steam/steamapps/workshop/content/233860/3282759164/`): the
+  weapons craft on Beastforge's existing benches using its existing scrap items.
+  Nothing is duplicated.
+- **Without Beastforge**: `records/benches.json` is specced to carry a standalone
+  fallback bench per animal in a new `Beast Weapon Crafting` category, so the mod can
+  be built and work on its own. Pick one variant per install — the fallback entries
+  are marked `standalone_only` so you do not build both sets of benches.
+
+> Both record files are complete: `records/weapons.json` (8 weapon records with
+> stats) and `records/benches.json` (6 Beastforge bench references + 6
+> `standalone_only` fallback benches). What is still TODO: real meshes (vanilla
+> placeholder meshes), the `.mod` binary (human step in the FCS) and any Lua
+> companion scripts. See
+> [docs/plans/beastforge-weaponry-records-and-validator.md](../docs/plans/beastforge-weaponry-records-and-validator.md).
+
 ## Load order
 
-Put `beastforge-weaponry.mod` in the **[Armor/weapons]** section of
-`mods/mods.cfg`, **after** `BBGoatsBeastforge.mod`. Mods lower in the list
-overwrite ones above them, so Beastforge must load first: our recipes reference
-its scraps and benches. If you use BEEP's mod manager, add it right below
-Beastforge in the same category and re-run conflict detection.
+Per [docs/mod-basics.md](../docs/mod-basics.md), mods lower in the list overwrite
+the ones above them, so this mod must sit **immediately after `BBGoatsBeastforge.mod`**
+in the **Armor / weapons** section (item #7 of the section order), and before any
+inventory-edit mods. Sort with BEEP and run its conflict detection.
 
-## Standalone mode
+## Install for testing
 
-Beastforge's scrap and bench string IDs are not public, so if Beastforge is not
-installed set `STANDALONE_MODE=1`. Then the mod ships its own scraps
-(`bfw_scrap_<animal>`, dropped by the animals' corpses) and its own benches in a
-`Beast Weapon Crafting` category — the `standalone_only` block in each bench
-record. With Beastforge installed, keep it at 0 so we reuse its records instead
-of duplicating them.
+1. Copy `mods/beastforge-weaponry/` into
+   `~/.local/share/Steam/steamapps/common/Kenshi/mods/`
+   (structure stays `beastforge-weaponry/beastforge-weaponry.mod` + files).
+2. Enable it in BEEP (`beepModManager/kenshi-mod-manager`) at the position above.
+3. Never edit the game's `data/` or `save/` folders (AGENTS.md rule 1).
+
+## FCS build checklist (human step)
+
+1. Open the FCS (`forgotten construction set.exe`, runs under Proton). Keep
+   `gamedata.base`, `Newwworld.mod`, `Dialogue.mod`, `rebirth.mod` ticked, then
+   **Create new mod file** → `beastforge-weaponry`. Use the stable FCS, not the
+   experimental build.
+2. **Items** → create the 8 weapons from `records/weapons.json`: name, class,
+   cut/blunt (and pierce for spears/javelins) multipliers, length (= reach),
+   weight, value. Give each a unique **String ID** (`bfw_*`) — do not reuse vanilla
+   IDs, and do not change an ID later: it invalidates existing saves.
+3. **Buildings** → create or point to the benches from `records/benches.json`
+   (reuse Beastforge's `Beast Armour Crafting` benches when Beastforge is installed;
+   otherwise create the `Beast Weapon Crafting` fallbacks).
+4. Add the **craft links**: on each bench, add a reference to the weapon item with
+   the scrap item and count as the extra values.
+5. Add the **research entries** in the `beastforge` research tab of a level-1
+   research bench.
+6. **Save** — writes to the active `.mod`.
+7. **Test on a clean save.** String IDs and record edits invalidate existing saves;
+   always verify on a fresh start (docs/mod-workflow.md step 4).
 
 ## Checks
 
 ```sh
 ./scripts/validate.sh        # repo structure check -> OK
-./scripts/test-records.py    # records are complete, scrap costs match the seed,
+./scripts/test-validate.sh   # fixture tests for the validator
+./scripts/test-records.py    # records complete, scrap counts match the seed,
                              # every bench recipe points at a real weapon
 ```
+
+Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)
+(at the repo root, per the docs/mod-workflow.md layout convention).

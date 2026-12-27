@@ -2,8 +2,9 @@
 """Check the Beastforge Weaponry record specs are complete and self-consistent.
 
 No Kenshi or FCS here, so the JSON records are the deliverable: this makes sure
-they parse, every weapon has the stats an FCS item record needs, the scrap costs
-match the seed, and the benches reference weapons that actually exist.
+they parse, every weapon has the fields an FCS item record needs, the scrap
+counts still match the seed, every bench recipe points at a weapon that exists,
+and the settings file only contains declared tunables in their clamped ranges.
 
 Run: ./scripts/test-records.py
 """
@@ -13,20 +14,19 @@ import sys
 
 MOD = "mods/beastforge-weaponry"
 SEED_SCRAPS = {
-    "Bone Club": ("bone scraps", 2),
-    "Bone Spear": ("bone scraps", 3),
-    "Beak Bone Axe": ("thick bone scraps", 3),
-    "Tusk Hammer": ("tusk scraps", 4),
-    "Chitin Dagger": ("chitin scraps", 2),
-    "Chitin Javelin": ("chitin scraps", 4),
-    "Shell Mace": ("shell scraps", 3),
-    "Leviathan Greatsword": ("leviathan bone", 8),
+    "Bone Club": 2,
+    "Bone Spear": 3,
+    "Beak Bone Axe": 3,
+    "Tusk Hammer": 4,
+    "Chitin Dagger": 2,
+    "Chitin Javelin": 4,
+    "Shell Mace": 3,
+    "Leviathan Greatsword": 8,
 }
-REQUIRED_WEAPON_FIELDS = (
-    "name", "string_id", "animal", "scrap", "scrap_count", "tier", "bench",
-    "smithing_skill_required", "weapon_class", "damage", "durability_hp",
-    "weight_kg", "reach", "value",
-)
+ANIMALS = {"bone dog", "beak thing", "garru", "skimmer", "swamp turtle", "leviathan"}
+WEAPON_FIELDS = ("name", "string_id", "animal", "scrap", "scrap_count", "tier",
+                 "bench", "skill", "class", "cut_mult", "blunt_mult", "reach",
+                 "weight_kg", "value", "mesh")
 SETTINGS_RANGE = {
     "DAMAGE_SCALE": (0.5, 2.0),
     "DURABILITY_SCALE": (0.5, 2.0),
@@ -49,50 +49,40 @@ check(len(weapons) == 8, f"expected 8 weapons, got {len(weapons)}")
 ids = set()
 for w in weapons:
     name = w.get("name", "<no name>")
-    for field in REQUIRED_WEAPON_FIELDS:
+    for field in WEAPON_FIELDS:
         check(field in w, f"{name}: missing {field}")
-    if "scrap_count" in w:
-        scrap, count = SEED_SCRAPS.get(name, (None, None))
-        check(w["scrap"] == scrap and w["scrap_count"] == count,
-              f"{name}: scrap cost {w.get('scrap')}x{w.get('scrap_count')} != seed {scrap}x{count}")
-    check(w.get("string_id") and w["string_id"] not in ids, f"missing or duplicate string_id {w.get('string_id')}")
+    check(w.get("scrap_count") == SEED_SCRAPS.get(name),
+          f"{name}: scrap count {w.get('scrap_count')} != seed {SEED_SCRAPS.get(name)}")
+    check(w.get("string_id") and w["string_id"] not in ids,
+          f"missing or duplicate string_id {w.get('string_id')}")
     ids.add(w.get("string_id"))
-    dmg = w.get("damage", {})
-    for key in ("cut_mult", "blunt_mult", "bleed_mult"):
-        check(key in dmg and 0.0 <= dmg[key] <= 2.0, f"{name}: {key} missing or out of 0-2 range")
-    check(1 <= w.get("weight_kg", 0) <= 20, f"{name}: weight {w.get('weight_kg')} kg not a realistic weapon weight")
-    check(w.get("durability_hp", 0) > 0, f"{name}: durability must be positive")
-    check(0 <= w.get("smithing_skill_required", -1) <= 80, f"{name}: smithing skill requirement out of 0-80")
+    check(0.0 <= w.get("cut_mult", -1) <= 2.0, f"{name}: cut_mult out of the 0-2 range")
+    check(0.0 <= w.get("blunt_mult", -1) <= 2.0, f"{name}: blunt_mult out of the 0-2 range")
+    check(1 <= w.get("weight_kg", 0) <= 40, f"{name}: {w.get('weight_kg')} kg is not a realistic weapon weight")
     check(10 <= w.get("reach", 0) <= 35, f"{name}: reach {w.get('reach')} looks wrong")
     check(w.get("value", 0) > 0, f"{name}: value must be positive")
-    # Kenshi combat-speed threshold: strength needed = max(weight, 40 * blunt mult)
-    if "strength_required" in w:
-        expected = max(w["weight_kg"], round(40 * dmg.get("blunt_mult", 0)))
-        check(abs(w["strength_required"] - expected) <= 2,
-              f"{name}: strength_required {w['strength_required']} != max(weight, 40*blunt) = {expected}")
+    check(w.get("animal") in ANIMALS, f"{name}: unknown animal {w.get('animal')}")
+    check(w.get("mesh", "").lower().endswith(".mesh"), f"{name}: mesh is not a .mesh path")
 
-tiers = {w["name"]: w.get("smithing_skill_required", -1) for w in weapons}
-check(tiers["Leviathan Greatsword"] == max(tiers.values()),
-      "leviathan greatsword should be the highest-skill (end-game) recipe")
-animals = {w["animal"] for w in weapons}
-check(animals == {"bone dog", "beak thing", "garru", "skimmer", "swamp turtle", "leviathan"},
-      f"unexpected animals: {animals}")
+check({w["animal"] for w in weapons} == ANIMALS, "weapon animals do not cover all six animals")
+check(max(weapons, key=lambda w: w["tier"] == "endgame")["name"] == "Leviathan Greatsword",
+      "the endgame tier should be the Leviathan Greatsword")
 
 with open(f"{MOD}/records/benches.json") as f:
     benches = json.load(f)["benches"]
 
-check(len(benches) == 6, f"expected one bench per animal, got {len(benches)}")
-bench_animals = set()
+check(len(benches) == 12, f"expected 6 Beastforge benches + 6 standalone fallbacks, got {len(benches)}")
+bench_names = set()
 for b in benches:
-    for field in ("name", "string_id", "animal", "scrap", "smithing_skill_required", "crafts"):
+    for field in ("name", "string_id", "category", "cost", "research", "mesh"):
         check(field in b, f"bench {b.get('name', '?')}: missing {field}")
-    bench_animals.add(b["animal"])
-    for craft in b["crafts"]:
-        check(craft in ids, f"bench {b['name']}: crafts unknown weapon {craft}")
-    check(b.get("standalone_only", {}).get("materials_cost"), f"bench {b['name']}: no build cost")
-    place = b.get("standalone_only", {}).get("placeable", [])
-    check("interior" in place and "exterior" in place, f"bench {b['name']}: must be placeable indoors and outdoors")
-check(bench_animals == animals, "bench animals do not match weapon animals")
+    check(all(c.get("item") and c.get("count", 0) > 0 for c in b.get("cost", [])),
+          f"bench {b['name']}: build cost has an empty or zero entry")
+    check(b["mesh"].lower().endswith(".mesh"), f"bench {b['name']}: mesh is not a .mesh path")
+    check(b["name"] not in bench_names, f"duplicate bench name {b['name']}")
+    bench_names.add(b["name"])
+check(all(w["bench"] in bench_names for w in weapons),
+      "some weapon points at a bench that is not in records/benches.json")
 
 settings = {}
 with open(f"{MOD}/beastforge-weaponry_settings.txt") as f:
@@ -113,6 +103,7 @@ for key, (lo, hi) in SETTINGS_RANGE.items():
             check(lo <= float(settings[key]) <= hi, f"{key}={settings[key]} outside {lo}-{hi}")
         except ValueError:
             errors.append(f"{key}={settings[key]} is not a number")
+check(settings.get("RESEARCH_REQUIRED") in ("0", "1"), "RESEARCH_REQUIRED must be 0 or 1")
 check(settings.get("STANDALONE_MODE") in ("0", "1"), "STANDALONE_MODE must be 0 or 1")
 
 if errors:

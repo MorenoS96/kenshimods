@@ -1,138 +1,166 @@
 {
   "mod": "beastforge-weaponry",
   "soft_dependency": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
-  "record_type": "BUILDING (+ BUILDING_FUNCTIONALITY for the crafting recipes)",
-  "design": "When Beastforge is installed this mod does NOT create new buildings. It adds weapon recipes to the existing Beastforge benches (a new BUILDING_FUNCTIONALITY entry per bench), so one bench makes both armour and weapons from the same scraps. The records below are the recipe additions; the standalone fallback at the bottom is used only when Beastforge is absent.",
-  "category": "Beast Armour Crafting",
-  "category_note": "Beastforge's building category, so the benches sit next to the armour benches in the build menu and scroll through the bench types with the arrows. Standalone mode uses its own 'Beast Weapon Crafting' category.",
-  "placement": "interior AND exterior variants - placeable indoors and outdoors, so a hunter can craft on the go",
-  "skill": "Weapon Smith (Beastforge armour uses Armour Smith)",
-  "research": "Recipes unlock through the 'beastforge' research tab on a level 1 research bench; one research entry per animal.",
+  "standalone_fallback": "The first six benches are BBgoat's Beastforge benches, listed so the weapon craft links have a target: when Beastforge is installed, open those existing records in FCS and add the weapon craft links to them - do NOT create these records or build a second set of benches. The last six entries are this mod's own benches in a new 'Beast Weapon Crafting' building category, for installs without Beastforge; they are marked standalone_only and define their own scraps and research entries, so a player picks exactly one set of benches per install.",
+  "evidence": "Bench names, the 'Beast Armour Crafting' building group (parent building category CRAFTING) and the 'beastforge' research tab were read with `strings` from BBGoatsBeastforge.mod; the record ids in the notes are the same dump (e.g. Bonedog Armour Crafting Bench = 64-BBGoatsBeastforge.mod).",
+  "mesh_note": "PLACEHOLDER ONLY. The Beastforge entries point at BBgoat's own bench meshes (read from BBGoatsBeastforge.mod); the standalone entries point at vanilla smithy meshes that already ship with the game, so the records work before any art exists. A human artist must model real Beastforge weapon benches and drop them in mods/beastforge-weaponry/buildings/meshes/<name>.mesh, then repoint the records. No mesh or texture files are committed here.",
+  "cost_note": "Build costs use real vanilla items ('Steel Bars', 'Raw Iron'). Beastforge sets its own build cost inside its records - check the actual value in FCS before copying these numbers into a standalone build.",
   "benches": [
     {
-      "name": "Bone Dog Workbench",
+      "name": "Bonedog Armour Crafting Bench",
+      "string_id": "bfw_ref_bonedog_bench",
+      "category": "Beast Armour Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 2},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "requires_mod": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
+      "notes": "Reference only - owned by Beastforge (record 64-BBGoatsBeastforge.mod). Do not create it. Add craft links here for Bone Club (Bonedog Scraps x2) and Bone Spear (Bonedog Scraps x3). `string_id` is this spec's handle, not Beastforge's actual String ID.",
+      "mesh": "./mods/BBGoatsBeastforge/Buildings/Meshes/Bonedogtable.mesh"
+    },
+    {
+      "name": "Beakthing Armour Crafting Bench",
+      "string_id": "bfw_ref_beakthing_bench",
+      "category": "Beast Armour Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 2},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "requires_mod": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
+      "notes": "Reference only - Beastforge record 60-BBGoatsBeastforge.mod. Craft link: Beak Bone Axe (Beakthing Scraps x3).",
+      "mesh": "./mods/BBGoatsBeastforge/Buildings/Meshes/Beakbench.mesh"
+    },
+    {
+      "name": "Garru Armour Crafting Bench",
+      "string_id": "bfw_ref_garru_bench",
+      "category": "Beast Armour Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 3},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "requires_mod": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
+      "notes": "Reference only - Beastforge record 68-BBGoatsBeastforge.mod. Craft link: Tusk Hammer (Garru Scraps x4).",
+      "mesh": "./mods/BBGoatsBeastforge/Buildings/Meshes/Garrutable.mesh"
+    },
+    {
+      "name": "Skimmer Armour Crafting Bench",
+      "string_id": "bfw_ref_skimmer_bench",
+      "category": "Beast Armour Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 2},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "requires_mod": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
+      "notes": "Reference only - Beastforge record 72-BBGoatsBeastforge.mod. Craft links: Chitin Dagger (Skimmer Scraps x2) and Chitin Javelin (Skimmer Scraps x4).",
+      "mesh": "./mods/BBGoatsBeastforge/Buildings/Meshes/Skimmerbench.mesh"
+    },
+    {
+      "name": "Turtle Armour Crafting Bench",
+      "string_id": "bfw_ref_turtle_bench",
+      "category": "Beast Armour Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 3},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "requires_mod": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
+      "notes": "Reference only - Beastforge record 74-BBGoatsBeastforge.mod. Craft link: Shell Mace (Swamp Turtle Scraps x3).",
+      "mesh": "./mods/BBGoatsBeastforge/Buildings/Meshes/Turtable.mesh"
+    },
+    {
+      "name": "Leviathan Armour Crafting Bench",
+      "string_id": "bfw_ref_leviathan_bench",
+      "category": "Beast Armour Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 5},
+        {"item": "Raw Iron", "count": 4}
+      ],
+      "research": "beastforge",
+      "requires_mod": "BBGoatsBeastforge.mod (Steam Workshop 3282759164)",
+      "notes": "Reference only - Beastforge record 106-BBGoatsBeastforge.mod (added in Beastforge v2 with the leviathan line). Craft link: Leviathan Greatsword (Leviathan Scraps x8).",
+      "mesh": "./mods/BBGoatsBeastforge/Buildings/Meshes/LeviathanBench.mesh"
+    },
+    {
+      "name": "Bonedog Weapon Crafting Bench",
       "string_id": "bfw_bench_bonedog",
-      "animal": "bone dog",
-      "scrap": "bone scraps",
-      "research": "Beast Weaponry: Bone Dog",
-      "smithing_skill_required": 10,
-      "crafts": ["bfw_bone_club", "bfw_bone_spear"],
-      "inherits_from": "BBGoatsBeastforge.mod bone dog armour bench (add recipes, do not duplicate the building)",
-      "standalone_only": {
-        "object_type": "BUILDING",
-        "category": "Beast Weapon Crafting",
-        "materials_cost": {"iron plates": 4, "wood planks": 2},
-        "build_cost_coins": 320,
-        "build_time_hours": 3,
-        "footprint": "2x2 tiles",
-        "height": 1,
-        "placeable": ["interior", "exterior"]
-      }
+      "category": "Beast Weapon Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 2},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "standalone_only": true,
+      "notes": "Fallback for installs without Beastforge: build this instead of Bonedog Armour Crafting Bench. Same craft links (Bone Club x2, Bone Spear x3). If Beastforge is absent this mod must also define the 'Bonedog Scraps' item and the beastforge research entries, since those belong to Beastforge.",
+      "mesh": ".\\data\\buildings\\crafting\\smithy_sword.mesh"
     },
     {
-      "name": "Beak Thing Workbench",
+      "name": "Beakthing Weapon Crafting Bench",
       "string_id": "bfw_bench_beakthing",
-      "animal": "beak thing",
-      "scrap": "thick bone scraps",
-      "research": "Beast Weaponry: Beak Thing",
-      "smithing_skill_required": 20,
-      "crafts": ["bfw_beak_bone_axe"],
-      "inherits_from": "BBGoatsBeastforge.mod beak thing armour bench",
-      "standalone_only": {
-        "object_type": "BUILDING",
-        "category": "Beast Weapon Crafting",
-        "materials_cost": {"iron plates": 6, "wood planks": 2},
-        "build_cost_coins": 460,
-        "build_time_hours": 4,
-        "footprint": "2x2 tiles",
-        "height": 1,
-        "placeable": ["interior", "exterior"]
-      }
+      "category": "Beast Weapon Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 2},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "standalone_only": true,
+      "notes": "Standalone fallback (Beak Bone Axe, Beakthing Scraps x3).",
+      "mesh": ".\\data\\buildings\\crafting\\smithy_sword.mesh"
     },
     {
-      "name": "Garru Tusk Workbench",
+      "name": "Garru Weapon Crafting Bench",
       "string_id": "bfw_bench_garru",
-      "animal": "garru",
-      "scrap": "tusk scraps",
-      "research": "Beast Weaponry: Garru",
-      "smithing_skill_required": 30,
-      "crafts": ["bfw_tusk_hammer"],
-      "inherits_from": "BBGoatsBeastforge.mod garru armour bench",
-      "standalone_only": {
-        "object_type": "BUILDING",
-        "category": "Beast Weapon Crafting",
-        "materials_cost": {"iron plates": 8, "wood planks": 3},
-        "build_cost_coins": 640,
-        "build_time_hours": 5,
-        "footprint": "2x2 tiles",
-        "height": 1,
-        "placeable": ["interior", "exterior"]
-      }
+      "category": "Beast Weapon Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 3},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "standalone_only": true,
+      "notes": "Standalone fallback (Tusk Hammer, Garru Scraps x4).",
+      "mesh": ".\\data\\buildings\\crafting\\smithy_sword.mesh"
     },
     {
-      "name": "Skimmer Chitin Workbench",
+      "name": "Skimmer Weapon Crafting Bench",
       "string_id": "bfw_bench_skimmer",
-      "animal": "skimmer",
-      "scrap": "chitin scraps",
-      "research": "Beast Weaponry: Skimmer",
-      "smithing_skill_required": 12,
-      "crafts": ["bfw_chitin_dagger", "bfw_chitin_javelin"],
-      "inherits_from": "BBGoatsBeastforge.mod skimmer armour bench",
-      "standalone_only": {
-        "object_type": "BUILDING",
-        "category": "Beast Weapon Crafting",
-        "materials_cost": {"iron plates": 6, "wood planks": 2},
-        "build_cost_coins": 460,
-        "build_time_hours": 4,
-        "footprint": "2x2 tiles",
-        "height": 1,
-        "placeable": ["interior", "exterior"]
-      }
+      "category": "Beast Weapon Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 2},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "standalone_only": true,
+      "notes": "Standalone fallback (Chitin Dagger x2, Chitin Javelin x4).",
+      "mesh": ".\\data\\buildings\\crafting\\smithy_sword.mesh"
     },
     {
-      "name": "Swamp Turtle Workbench",
-      "string_id": "bfw_bench_swampturtle",
-      "animal": "swamp turtle",
-      "scrap": "shell scraps",
-      "research": "Beast Weaponry: Swamp Turtle",
-      "smithing_skill_required": 25,
-      "crafts": ["bfw_shell_mace"],
-      "inherits_from": "BBGoatsBeastforge.mod swamp turtle armour bench",
-      "standalone_only": {
-        "object_type": "BUILDING",
-        "category": "Beast Weapon Crafting",
-        "materials_cost": {"iron plates": 8, "wood planks": 3},
-        "build_cost_coins": 640,
-        "build_time_hours": 5,
-        "footprint": "2x2 tiles",
-        "height": 1,
-        "placeable": ["interior", "exterior"]
-      }
+      "name": "Turtle Weapon Crafting Bench",
+      "string_id": "bfw_bench_turtle",
+      "category": "Beast Weapon Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 3},
+        {"item": "Raw Iron", "count": 2}
+      ],
+      "research": "beastforge",
+      "standalone_only": true,
+      "notes": "Standalone fallback (Shell Mace, Swamp Turtle Scraps x3).",
+      "mesh": ".\\data\\buildings\\crafting\\smithy_sword.mesh"
     },
     {
-      "name": "Leviathan Bone Forge",
+      "name": "Leviathan Weapon Crafting Bench",
       "string_id": "bfw_bench_leviathan",
-      "animal": "leviathan",
-      "scrap": "leviathan bone",
-      "research": "Beast Weaponry: Leviathan",
-      "smithing_skill_required": 45,
-      "crafts": ["bfw_leviathan_greatsword"],
-      "inherits_from": "BBGoatsBeastforge.mod leviathan armour bench",
-      "standalone_only": {
-        "object_type": "BUILDING",
-        "category": "Beast Weapon Crafting",
-        "materials_cost": {"iron plates": 16, "wood planks": 6, "metal bars": 2},
-        "build_cost_coins": 1400,
-        "build_time_hours": 8,
-        "footprint": "3x2 tiles",
-        "height": 1,
-        "placeable": ["interior", "exterior"]
-      }
+      "category": "Beast Weapon Crafting",
+      "cost": [
+        {"item": "Steel Bars", "count": 5},
+        {"item": "Raw Iron", "count": 4}
+      ],
+      "research": "beastforge",
+      "standalone_only": true,
+      "notes": "Standalone fallback (Leviathan Greatsword, Leviathan Scraps x8). End-game bench: expensive to build and gated behind the beastforge research tab.",
+      "mesh": ".\\data\\buildings\\crafting\\smithy_sword.mesh"
     }
-  ],
-  "standalone_fallback": {
-    "when": "SETTINGS STANDALONE_MODE=1 or BBGoatsBeastforge.mod is not in mods.cfg",
-    "what": "Define the six benches above in the 'Beast Weapon Crafting' category, plus the scrap items as death drops on the animals: bone scraps (bone dog, 2-4 per corpse), thick bone scraps (beak thing, 2-4), tusk scraps (garru, 2-4), chitin scraps (skimmer, 2-4), shell scraps (swamp turtle, 2-3), leviathan bone (leviathan, 2-3, so a greatsword takes several kills).",
-    "note": "String IDs for Beastforge scraps are not public, so standalone scrap IDs are bfw_scrap_<animal> and must not collide with Beastforge's when both mods are active - in that case STANDALONE_MODE=0 and the mod references Beastforge's scraps."
-  }
+  ]
 }
