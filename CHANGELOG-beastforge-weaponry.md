@@ -7,9 +7,11 @@ in the FCS, see `mods/beastforge-weaponry/README.md`).
 
 - **8 weapon records** specced in `mods/beastforge-weaponry/records/weapons.json`:
   Bone Club, Bone Spear, Beak Bone Axe, Chitin Dagger, Tusk Hammer, Chitin Javelin,
-  Shell Mace, Leviathan Greatsword — each with animal, scrap item (Beastforge's real
-  names: Bonedog/Beakthing/Garru/Skimmer/Swamp Turtle/Leviathan Scraps), scrap count
-  and tier. Weapon quality scales with weapon smithing skill.
+  Shell Mace, Leviathan Greatsword — each with animal, scrap and scrap count, plus
+  tier. Beastforge's real item names (Bonedog / Beakthing / Garru / Skimmer / Swamp
+  Turtle / Leviathan Scraps) are in the README table; the JSON still carries informal
+  lowercase names and no stats, both to be fixed by the records subtask. Weapon
+  quality scales with weapon smithing skill.
 - **Benches** specced for the not-yet-written `records/benches.json`: reuse Beastforge's six
   `Beast Armour Crafting` benches when the soft dependency
   (`BBGoatsBeastforge.mod`, Workshop 3282759164) is installed; standalone
