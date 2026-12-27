@@ -26,3 +26,12 @@
   the settings file actually set.
 - `scripts/test-lua-settings.py` runs the init script in `lupa` (installed here) as a
   behaviour check; it skips with exit 0 if lupa is missing. Still not the game's LuaJIT.
+- Key coverage is read from the Lua source as all-caps identifiers with comments
+  stripped, minus identifiers introduced by `local X =` (MOD_NAME, SETTINGS_PATH,
+  FLAGS, NUMERIC), so the script's own variables are not mistaken for tunables.
+- The mesh check uses the absolute game path from AGENTS.md and is skipped when that
+  folder does not exist, so the test still passes without the game installed.
+- Only weapon meshes are checked; bench meshes point at BBgoat paths that do not
+  resolve on this machine because Beastforge ships as a binary `.mod`, not loose files.
+- The CHANGELOG 0.3 line "that script is still TODO" was pointed at 0.4, since the
+  init script now exists.

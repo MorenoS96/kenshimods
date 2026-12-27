@@ -1,11 +1,33 @@
 # Changelog — Beastforge Weaponry
 
+## 0.4 — settings reader, validator tokeniser, drift tests (2026-12-28)
+
+- **`mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`**: the KenshiLua
+  settings reader the tunables were waiting for. It opens
+  `beastforge-weaponry_settings.txt` at game start (`io.open`, with a
+  `UtilityT.readFile` fallback), clamps every numeric to the range the README
+  declares, warns on unknown keys, and writes the loaded values to `LOG_FILE`. It
+  does not touch item stats or recipes — KenshiLua has no setters for those, so the
+  record-level tunables are still typed into the FCS by hand.
+- **validate.sh Lua tokeniser**: single-pass comment/string strip, stack-based `do`
+  pairing and elseif-aware block counting, so a Lua file is no longer miscounted.
+- **test-records.py**: settings/Lua key coverage (the keys the init script reads must
+  equal the `KEY=` lines in the settings file); weapon placeholder meshes checked
+  against the installed game, silently skipped when the game folder is missing (bench
+  meshes are not checked — they point at Beastforge paths that are not installed here);
+  and an explicit "exactly one endgame weapon, the Leviathan Greatsword" assertion in
+  place of the fragile `max(weapons, key=lambda w: w["tier"] == "endgame")` line.
+- **README / AGENTS.md**: the tunables table now says which keys are applied in the
+  FCS record and which are only reported by the script; deliverable 4 is marked done.
+- **Still TODO, by a human:** the `beastforge-weaponry.mod` binary in the FCS, and real
+  Beastforge meshes — the records still point at vanilla placeholder meshes.
+
 ## 0.3 — settings file and record test (2026-12-27)
 
 - **`mods/beastforge-weaponry_settings.txt`**: 13 `KEY=value` tunables (per-animal
   enable flags, damage/durability/scrap-cost scales, skill floor, research gate,
-  standalone mode, log file) with declared clamp ranges. A KenshiLua init script
-  reads it; that script is still TODO.
+  standalone mode, log file) with declared clamp ranges. The KenshiLua init script
+  that reads it landed in 0.4.
 - **`scripts/test-records.py`**: checks the record specs parse, every weapon has
   the fields an FCS item record needs, scrap counts still match the seed, bench
   names referenced by weapons exist, and every settings key is present and inside

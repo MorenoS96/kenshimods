@@ -50,7 +50,11 @@ Same scraps, new weapon recipes on the same benches:
 3. `<modname>_settings.txt` — tunables: enabled animals, damage scaling,
    scrap costs (KEY=value, clamped values).
 4. `scripts/init/*.lua` only if behaviour beyond records is needed
-   (KenshiLua bindings: see docs/kenshilua-scripting.md).
+   (KenshiLua bindings: see docs/kenshilua-scripting.md) — **done**:
+   `scripts/init/beastforge-weaponry.lua` reads, clamps and reports the settings
+   file at game start. The record-level tunables (damage, durability, scrap cost,
+   skill floor, research gate) stay in the records, because KenshiLua exposes no
+   item-record or recipe setters.
 5. README with load-order placement: put in the **[Armor/weapons]** section,
    *after* `BBGoatsBeastforge.mod`.
 
