@@ -4,10 +4,9 @@
 # Builds a tiny temp repo (mods/<name>/...) per case, runs validate.sh with cwd
 # set to that repo, and asserts the FAIL/OK lines and the exit code.
 #
-# Cases 3, 4, 6, 7 and 10 describe behaviour validate.sh does NOT have yet
-# (records validation, lenient KEY = value, elseif-aware Lua block counting,
-# settings files nested in subdirectories). They are expected to stay RED
-# until that work lands; the rest pin the current behaviour.
+# All cases pass and pin validate.sh's behaviour: records/*.json validation,
+# lenient KEY = value settings with # comments and blank lines, elseif-aware
+# Lua block counting, settings files nested in subdirectories.
 set -u
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -53,14 +52,14 @@ printf '{"weapons":[{"name":"Bone Club","string_id":"bfw_bone_club","scrap":"Bon
 run_validate 2
 check 2 0 '^OK$'
 
-# 3. records/x.json is invalid JSON -> FAIL (RED until records validation lands)
+# 3. records/x.json is invalid JSON -> FAIL
 fixture 3 badjson
 mkdir -p "$TMP/3/mods/badjson/records"
 printf '{ "weapons": [ }' > "$TMP/3/mods/badjson/records/x.json"
 run_validate 3
 check 3 1 '^FAIL badjson:.*records/x\.json'
 
-# 4. records/weapons.json weapon object missing required keys -> FAIL (RED)
+# 4. records/weapons.json weapon object missing required keys -> FAIL
 fixture 4 missingkeys
 mkdir -p "$TMP/4/mods/missingkeys/records"
 printf '{"weapons":[{"string_id":"test-blade"}]}' > "$TMP/4/mods/missingkeys/records/weapons.json"
@@ -75,7 +74,7 @@ printf 'hello world\n' > "$TMP/5/mods/junksettings/settings.txt"
 run_validate 5
 check 5 1 '^FAIL junksettings: mods/junksettings/settings\.txt has lines that are not KEY=value or # comments$'
 
-# 6. settings line 'damage_scale = 1.5' (spaces around =) -> OK (RED: currently FAILs)
+# 6. settings line 'damage_scale = 1.5' (spaces around =) -> OK
 # Evidence is a dummy .mod, not an empty records array, so the future records
 # validator has nothing to reject.
 fixture 6 spacesettings
@@ -85,7 +84,7 @@ printf 'damage_scale = 1.5\n' > "$TMP/6/mods/spacesettings/settings.txt"
 run_validate 6
 check 6 0 '^OK$'
 
-# 7. Lua file with an elseif chain -> OK (RED: then/elseif counting is naive today)
+# 7. Lua file with an elseif chain -> OK
 fixture 7 elseiflua
 mkdir -p "$TMP/7/mods/elseiflua/scripts/init"
 printf 'if a then print(1) elseif b then print(2) end\n' > "$TMP/7/mods/elseiflua/scripts/init/x.lua"
@@ -107,7 +106,7 @@ printf '' > "$TMP/9/mods/emptylua/scripts/empty.lua"
 run_validate 9
 check 9 0 '^OK$'
 
-# 10. settings file nested in a subdirectory of the mod dir is checked -> FAIL (RED)
+# 10. settings file nested in a subdirectory of the mod dir is checked -> FAIL
 # The FAIL must come from the nested settings file, so the mod's other content is clean.
 fixture 10 nestedsettings
 mkdir -p "$TMP/10/mods/nestedsettings/sub"
@@ -115,6 +114,14 @@ printf '' > "$TMP/10/mods/nestedsettings/nestedsettings.mod"
 printf 'hello world\n' > "$TMP/10/mods/nestedsettings/sub/settings.txt"
 run_validate 10
 check 10 1 '^FAIL nestedsettings:.*sub/settings\.txt'
+
+# 11. settings file with a # comment, a blank line and KEY = value -> OK
+fixture 11 commentsettings
+mkdir -p "$TMP/11/mods/commentsettings/scripts/init"
+printf 'print("hi")\n' > "$TMP/11/mods/commentsettings/scripts/init/x.lua"
+printf '# a comment\n\nKEY = value\n' > "$TMP/11/mods/commentsettings/settings.txt"
+run_validate 11
+check 11 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

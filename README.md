@@ -16,8 +16,7 @@ Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 lines, and that non-empty Lua files have balanced block keywords.
 `test-validate.sh` builds temp fixture mods in a temp dir, runs `validate.sh`
 against them and prints `PASS`/`FAIL` per case, exiting 0 only when all cases
-pass. A few cases are intentionally red until records validation and the
-Lua/settings fixes land — see the header comment of the script.
+pass. All cases currently pass and pin the validator's behaviour.
 
 ## Docs
 

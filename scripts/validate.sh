@@ -12,7 +12,7 @@ for dir in mods/*/; do
 
   # settings files anywhere under the mod dir, not just at its root
   while IFS= read -r f; do
-    if grep -vE '^[[:space:]]*(#|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*.*)$' "$f" >/dev/null; then
+    if grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*.*)$|^[[:space:]]*$' "$f" >/dev/null; then
       echo "FAIL $name: $f has lines that are not KEY=value or # comments"; fail=1
     fi
   done < <(find "$dir" -name '*settings*.txt')

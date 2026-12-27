@@ -66,6 +66,6 @@ It checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
 every non-empty Lua file has balanced `end`/`then`/`do` blocks.
 
 `test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
-with cwd there, and prints `PASS`/`FAIL` per case. Cases 3, 4, 6, 7 and 10
-are intentionally red until records validation and the Lua/settings fixes
-land; the rest pin the current behaviour.
+with cwd there, and prints `PASS`/`FAIL` per case. All cases pass and pin the
+validator's behaviour (records validation, `KEY = value` settings with `#`
+comments and blank lines, elseif-aware Lua counting, nested settings files).

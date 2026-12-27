@@ -23,10 +23,10 @@ weapon meshes as placeholders until an artist supplies real art.
 
 Crafting quality scales with **weapon smithing** skill (vanilla mechanic — no Lua
 needed). The scrap names in the table are the real item names read from
-`BBGoatsBeastforge.mod`; the bench names come from the same file. The list above is
-the current stub in `records/weapons.json` (informal lowercase scrap names, no stats
-yet) — the full records, string IDs, damage multipliers, reach, weight, value and the
-benches in `records/benches.json` are the next step in the plan.
+`BBGoatsBeastforge.mod`; the bench names come from the same file. The full records — real scrap
+names, bench, skill, scrap count, cut/blunt multipliers, reach, weight, value and
+`bfw_*` string IDs — live in `records/weapons.json`; the benches themselves are in
+`records/benches.json`.
 
 ## Dependency (soft)
 
@@ -39,8 +39,11 @@ benches in `records/benches.json` are the next step in the plan.
   be built and work on its own. Pick one variant per install — the fallback entries
   are marked `standalone_only` so you do not build both sets of benches.
 
-> Neither file is finished yet: `records/benches.json` does not exist and
-> `records/weapons.json` is still the name/animal/scrap/tier stub. See
+> Both record files are complete: `records/weapons.json` (8 weapon records with
+> stats) and `records/benches.json` (6 Beastforge bench references + 6
+> `standalone_only` fallback benches). What is still TODO: real meshes (vanilla
+> placeholder meshes), the `.mod` binary (human step in the FCS) and any Lua
+> companion scripts. See
 > [docs/plans/beastforge-weaponry-records-and-validator.md](../docs/plans/beastforge-weaponry-records-and-validator.md).
 
 ## Load order
