@@ -5,8 +5,9 @@
 # set to that repo, and asserts the FAIL/OK lines and the exit code.
 #
 # All cases pass and pin validate.sh's behaviour: records/*.json validation,
-# lenient KEY = value settings with # comments and blank lines, elseif-aware
-# Lua block counting, settings files nested in subdirectories.
+# KEY = value settings where a value may not contain '#' (no inline comments),
+# whole-line # comments and blank lines, elseif-aware Lua block counting,
+# settings files nested in subdirectories.
 set -u
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -185,6 +186,24 @@ mkdir -p "$TMP/17/mods/multilineforheader/scripts/init"
 printf 'for _, b in ipairs({\n  { function() for i = 1, 2 do print(i) end end }\n}) do\n  print(b)\nend\n' > "$TMP/17/mods/multilineforheader/scripts/init/x.lua"
 run_validate 17
 check 17 0 '^OK$'
+
+# 18. a '#' inside a settings value is not a comment the in-game reader can parse:
+# 'DAMAGE_SCALE=1.5 # doubled by the smith' FAILs, and the same file with the inline
+# comment removed is OK. Evidence is a dummy .mod so the FAIL comes from settings.txt.
+fixture 18a inlinehash
+printf '' > "$TMP/18a/mods/inlinehash/inlinehash.mod"
+printf 'DAMAGE_SCALE=1.5 # doubled by the smith\n' > "$TMP/18a/mods/inlinehash/settings.txt"
+fixture 18b inlinehashclean
+printf '' > "$TMP/18b/mods/inlinehashclean/inlinehashclean.mod"
+printf 'DAMAGE_SCALE=1.5\n' > "$TMP/18b/mods/inlinehashclean/settings.txt"
+check_two 18a 1 '^FAIL inlinehash: mods/inlinehash/settings\.txt has lines that are not KEY=value or # comments$' 18b 0 '^OK$'
+
+# 19. a quoted value, e.g. LOG_FILE="" (the documented way to disable logging), stays legal
+fixture 19 quotedvalue
+printf '' > "$TMP/19/mods/quotedvalue/quotedvalue.mod"
+printf 'LOG_FILE=""\n' > "$TMP/19/mods/quotedvalue/settings.txt"
+run_validate 19
+check 19 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

@@ -41,3 +41,7 @@
   file even though the original step listed a narrower file set.
 - The CHANGELOG 0.3 line "that script is still TODO" was pointed at 0.4, since the
   init script now exists.
+- Settings grammar now rejects a `#` inside a value (`DAMAGE_SCALE=1.5 # note`), matching
+  the in-game reader and scripts/test-records.py; quoted values like `LOG_FILE=""` stay legal.
+- Case 19 was added because it pins a distinct expectation (quoting stays legal) that
+  case 18 alone would not cover.
