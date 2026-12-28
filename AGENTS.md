@@ -11,7 +11,7 @@ mods/<modname>/          # one directory per mod, mirrors the game's mods/ layou
   <modname>.mod          # FCS data file (binary; created by a human in FCS)
   scripts/init/*.lua     # KenshiLua scripts, auto-run on game start
   scripts/*.lua          # helper scripts, required from init
-  <settings>.txt         # user tunables, KEY=value lines
+  <settings>.txt         # user tunables: KEY=value, one per line, # comments only
   <mirrored data paths>  # asset overrides, e.g. items/... or buildings/...
 scripts/validate.sh      # structure check; MUST pass before any PR
 scripts/test-validate.sh # fixture tests for validate.sh
@@ -60,13 +60,17 @@ Modding guides in this repo (absolute, so they resolve from any cwd):
 ./scripts/validate.sh        # structure check; MUST pass before any PR
 ./scripts/test-validate.sh   # fixture tests for validate.sh
 ./scripts/test-records.py    # checks records/*.json are complete and consistent
+./scripts/test-lua-settings.py # behaviour test for the Beastforge settings reader
 ```
 
 It checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
-`records/*.json`; settings files are only `KEY=value` or `#` comment lines;
-every non-empty Lua file has balanced `end`/`then`/`do` blocks.
+`records/*.json`; settings files are only blank lines, whole-line `#` comments,
+or `KEY = value` lines with no `#` in the value; every non-empty Lua file has
+balanced `end`/`then`/`do` blocks.
 
 `test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
 with cwd there, and prints `PASS`/`FAIL` per case. All cases pass and pin the
 validator's behaviour (records validation, `KEY = value` settings with `#`
 comments and blank lines, elseif-aware Lua counting, nested settings files).
+`test-lua-settings.py` runs the Beastforge init script in `lupa` (parsing, clamping,
+the startup report) and prints `SKIP`, exiting 0, when `lupa` is not installed.

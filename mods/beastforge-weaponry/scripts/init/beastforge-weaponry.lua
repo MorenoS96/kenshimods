@@ -63,7 +63,9 @@ local function trim(s)
   return s:match("^%s*(.-)%s*$")
 end
 
--- a value may be quoted: LOG_FILE="" means empty (no report), "report.txt" means report.txt
+-- a value may be wrapped in one pair of double quotes, as the settings header says:
+-- LOG_FILE="" means empty (no report), "report.txt" means report.txt, so strip the
+-- pair before parsing
 local function unquote(s)
   return s:match('^"(.*)"$') or s
 end
@@ -96,7 +98,8 @@ if not settingsPath then
 else
   log("settings: read " .. settingsPath)
   -- the grammar validate.sh accepts: KEY=value (spaces around = allowed),
-  -- # whole-line comments, blank lines; no # after a value
+  -- # whole-line comments, blank lines, a value wrapped in double quotes;
+  -- there is no # after a value, so an inline comment is part of the value
   for rawLine in content:gmatch("[^\r\n]*") do
     local line = trim(rawLine)
     local eq = line ~= "" and line:sub(1, 1) ~= "#" and line:find("=")

@@ -48,7 +48,10 @@ Same scraps, new weapon recipes on the same benches:
    bench, smithing skill.
 2. `records/benches.json` — benches/buildings, category, cost.
 3. `<modname>_settings.txt` — tunables: enabled animals, damage scaling,
-   scrap costs (KEY=value, clamped values).
+   scrap costs (KEY=value, clamped values). One grammar: blank line, whole-line
+   `#` comment, or `KEY = value` with no `#` in the value (quoted values allowed,
+   `LOG_FILE=""` disables the report). `./scripts/validate.sh` enforces it and
+   `scripts/init/beastforge-weaponry.lua` is the parser that implements it.
 4. `scripts/init/*.lua` only if behaviour beyond records is needed
    (KenshiLua bindings: see docs/kenshilua-scripting.md) — **done**:
    `scripts/init/beastforge-weaponry.lua` reads, clamps and reports the settings
