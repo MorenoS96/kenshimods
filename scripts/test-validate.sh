@@ -98,7 +98,6 @@ check 5 1 '^FAIL junksettings: mods/junksettings/settings\.txt has lines that ar
 fixture 6 spacesettings
 printf '' > "$TMP/6/mods/spacesettings/spacesettings.mod"
 printf 'damage_scale = 1.5\n' > "$TMP/6/mods/spacesettings/settings.txt"
-printf 'damage_scale = 1.5\n' > "$TMP/6/mods/spacesettings/settings.txt"
 run_validate 6
 check 6 0 '^OK$'
 
@@ -204,6 +203,16 @@ printf '' > "$TMP/19/mods/quotedvalue/quotedvalue.mod"
 printf 'LOG_FILE=""\n' > "$TMP/19/mods/quotedvalue/settings.txt"
 run_validate 19
 check 19 0 '^OK$'
+
+# 20. a repo with no mods/ directory at all is not a structure violation -> OK
+mkdir -p "$TMP/20"
+run_validate 20
+check 20 0 '^OK$'
+
+# 21. an empty mods/ directory (no mod inside) -> OK
+mkdir -p "$TMP/21/mods"
+run_validate 21
+check 21 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

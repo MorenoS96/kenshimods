@@ -70,3 +70,10 @@
   vs from the KenshiLua log). Kept both: `run()` returns every written path with its contents,
   the report is their concatenation, and parity is read from the log lines so it survives
   `LOG_FILE=""`. 19 lupa cases after the merge; CHANGELOG and the plan were updated to say 19.
+- `shopt -s nullglob` was chosen over an explicit `[ -d mods ]` guard because it fixes
+  the glob itself and leaves every other line of validate.sh untouched; `mods/scripts`
+  is still skipped by the existing name check.
+- An empty `mods/` directory is treated as "no structure violation" (OK, exit 0), per
+  the step's requirement, so a CI checkout with no mods passes.
+- result.md from earlier steps on this branch was replaced with this step's report;
+  the previous text is in git history.
