@@ -61,4 +61,4 @@ Same scraps, new weapon recipes on the same benches:
 5. README with load-order placement: put in the **[Armor/weapons]** section,
    *after* `BBGoatsBeastforge.mod`.
 
-Run `./scripts/validate.sh` before the PR; it must pass.
+Run `./scripts/test.sh` before the PR; it must pass.

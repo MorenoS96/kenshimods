@@ -70,3 +70,37 @@
   vs from the KenshiLua log). Kept both: `run()` returns every written path with its contents,
   the report is their concatenation, and parity is read from the log lines so it survives
   `LOG_FILE=""`. 19 lupa cases after the merge; CHANGELOG and the plan were updated to say 19.
+- `shopt -s nullglob` was chosen over an explicit `[ -d mods ]` guard because it fixes
+  the glob itself and leaves every other line of validate.sh untouched; `mods/scripts`
+  is still skipped by the existing name check.
+- An empty `mods/` directory is treated as "no structure violation" (OK, exit 0), per
+  the step's requirement, so a CI checkout with no mods passes.
+- `result.md` and this file are rewritten by each step; earlier reports stay in git
+  history (commit 62670be and before for the harness report, 08cd012 for the
+  nullglob report). The merge kept both sides' bullets and updated the fixture
+  count to the merged state.
+
+## scripts/test.sh + CI workflow
+
+- `scripts/test.sh` cds to the repo root instead of making `validate.sh`
+  cwd-independent, because `test-validate.sh` runs `validate.sh` with cwd inside
+  each fixture temp dir and all 21 fixtures depend on that behaviour.
+- Checks are executed by their own shebang (`./scripts/validate.sh`), not with
+  `bash`/`python3`, since every script in `scripts/` is already 755.
+- `pip install lupa` in the workflow is `continue-on-error: true`: proved on this
+  machine that `test-lua-settings.py` prints `SKIP: lupa is not installed` and
+  exits 0 when the import fails, so CI must not fail if lupa cannot be built.
+- No fixture test was added for `scripts/test.sh` itself — the step's file list
+  excluded anything new under `scripts/` besides `test.sh`, and its pass and fail
+  paths are demonstrated by the four runs in `result.md`.
+
+## Docs step: naming `./scripts/test.sh` as the single gate
+
+- `test.sh` does the `cd` to the repo root, not `validate.sh`, because
+  `test-validate.sh` runs `validate.sh` with cwd inside each fixture temp dir; making
+  the gate cwd-independent would break all 21 fixtures.
+- CI does not fail when `lupa` is missing: the workflow's `pip install lupa` is
+  best-effort and `test-lua-settings.py` prints `SKIP` and exits 0 on its own.
+- `test.sh` has no fixture suite of its own because every check it runs is already
+  pinned (21 validator fixtures, the record test, 19 `lupa` cases); it was verified by
+  running it from the repo root and from `/tmp`.

@@ -13,6 +13,7 @@ mods/<modname>/          # one directory per mod, mirrors the game's mods/ layou
   scripts/*.lua          # helper scripts, required from init
   <settings>.txt         # user tunables: KEY=value, one per line, # comments only
   <mirrored data paths>  # asset overrides, e.g. items/... or buildings/...
+scripts/test.sh          # run all checks; MUST pass before any PR
 scripts/validate.sh      # structure check; MUST pass before any PR
 scripts/test-validate.sh # fixture tests for validate.sh
 ```
@@ -50,20 +51,24 @@ Modding guides in this repo (absolute, so they resolve from any cwd):
    the settings file and docs. A human runs FCS afterwards to produce the
    binary `.mod`. Note this in `result.md`.
 3. Every mod directory must have a `AGENTS.md` brief describing the idea.
-4. Completion criterion is checkable: files exist, `./scripts/validate.sh`
+4. Completion criterion is checkable: files exist, `./scripts/test.sh`
    passes, PR opened. A branch with no commits is a failed job — if you must
    stop, commit `result.md` explaining the blocker and open the PR anyway.
 
 ## Validate & test
 
 ```sh
+./scripts/test.sh            # runs every check below in one command
 ./scripts/validate.sh        # structure check; MUST pass before any PR
 ./scripts/test-validate.sh   # fixture tests for validate.sh
 ./scripts/test-records.py    # checks records/*.json are complete and consistent
 ./scripts/test-lua-settings.py # behaviour test for the Beastforge settings reader
 ```
 
-It checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
+`test.sh` cds to the repo root, runs all four in that order, prints a per-check
+`GREEN`/`RED` line and a `4 checks, 4 green` summary, and exits 1 if any check
+fails; the GitHub Actions workflow runs it on every push and pull request.
+`validate.sh` checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
 `records/*.json`; settings files are only blank lines, whole-line `#` comments,
 or `KEY = value` lines with no `#` in the value; every non-empty Lua file has
 balanced `end`/`then`/`do` blocks.

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Structure check for every mods/<name>/ directory. Dependencies: bash, coreutils, python3.
 set -u
+# nullglob makes mods/*/ expand to nothing when no mod directory exists, instead of
+# iterating the literal pattern and FAILing on a mod called '*'.
+shopt -s nullglob
 fail=0
 for dir in mods/*/; do
   name=$(basename "$dir")

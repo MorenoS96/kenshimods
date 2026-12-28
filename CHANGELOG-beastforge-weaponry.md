@@ -1,5 +1,26 @@
 # Changelog — Beastforge Weaponry
 
+## 0.6 — one test command, wired into CI (2026-12-28)
+
+- **`scripts/test.sh`** is the single gate: it cds to the repo root, runs
+  `validate.sh` (structure), `test-validate.sh` (validator fixtures),
+  `test-records.py` (record specs) and `test-lua-settings.py` (the settings reader in
+  `lupa`) in that order, prints `GREEN`/`RED` per check plus a `4 checks, 4 green`
+  summary, and exits 1 if any check fails. It works from any cwd, and AGENTS.md rule 4
+  now names it instead of `validate.sh` alone. See
+  [docs/plans/repo-test-harness.md](docs/plans/repo-test-harness.md).
+- **`.github/workflows/tests.yml`** runs `./scripts/test.sh` on every push and pull
+  request. `pip install lupa` is best-effort (`continue-on-error: true`), because
+  `test-lua-settings.py` prints `SKIP` and exits 0 when `lupa` is not installed — CI
+  passes either way.
+- **validate.sh on an empty repo**: with no `mods/` directory (or an empty one) the gate
+  reported `FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json` and exited 1,
+  because the `mods/*/` glob did not expand and bash iterated the literal string. `shopt
+  -s nullglob` makes an absent or empty `mods/` report `OK` and exit 0; fixture cases 20
+  and 21 pin it (21 cases total).
+- **Still TODO, by a human** (unchanged from 0.5): the `beastforge-weaponry.mod` binary
+  in the FCS, and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.5 — one settings grammar (2026-12-28)
 
 - **validate.sh settings rule**: a settings line is now either blank, a whole line
