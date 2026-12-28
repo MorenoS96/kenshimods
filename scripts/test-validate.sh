@@ -26,6 +26,23 @@ run_validate() {
   CODE=$?
 }
 
+# check_two <caseA> <exitA> <regexA> <caseB> <exitB> <regexB> -> one PASS/FAIL line for a pair
+check_two() {
+  run_validate "$1"
+  code1=$CODE out1=$OUT
+  ok=1
+  { [ "$code1" -eq "$2" ] && printf '%s\n' "$out1" | grep -qE "$3"; } || ok=0
+  run_validate "$4"
+  { [ "$CODE" -eq "$5" ] && printf '%s\n' "$OUT" | grep -qE "$6"; } || ok=0
+  if [ "$ok" -eq 1 ]; then
+    echo "PASS $1 + $4"
+    pass=$((pass + 1))
+  else
+    echo "FAIL $1/$4: got $code1/$out1 and $CODE/$OUT"
+    fail=$((fail + 1))
+  fi
+}
+
 # check <case> <expected-exit> <expected-output-regex>
 check() {
   if [ "$CODE" -eq "$2" ] && printf '%s\n' "$OUT" | grep -qE "$3"; then
@@ -122,6 +139,52 @@ printf 'print("hi")\n' > "$TMP/11/mods/commentsettings/scripts/init/x.lua"
 printf '# a comment\n\nKEY = value\n' > "$TMP/11/mods/commentsettings/settings.txt"
 run_validate 11
 check 11 0 '^OK$'
+
+# 12. Lua with a -- comment and a string containing 'end' -> OK (they are not keywords)
+fixture 12 luacomments
+mkdir -p "$TMP/12/mods/luacomments/scripts/init"
+printf -- '-- an end here\nlocal s = "the end"\nif a then print("do") end\n' > "$TMP/12/mods/luacomments/scripts/init/x.lua"
+run_validate 12
+check 12 0 '^OK$'
+
+# 13. Lua with a --[[ block comment ]] containing end/do plus a balanced for loop -> OK
+fixture 13 luablockcomment
+mkdir -p "$TMP/13/mods/luablockcomment/scripts/init"
+printf -- '--[[ an end and a do live here ]]\nfor i = 1, 3 do print(i) end\n' > "$TMP/13/mods/luablockcomment/scripts/init/x.lua"
+run_validate 13
+check 13 0 '^OK$'
+
+# 14. Lua with a genuinely unterminated if -> FAIL naming the file
+fixture 14 unterminatedif
+mkdir -p "$TMP/14/mods/unterminatedif/scripts/init"
+printf 'if a then\nprint("the end")\n' > "$TMP/14/mods/unterminatedif/scripts/init/x.lua"
+run_validate 14
+check 14 1 '^FAIL unterminatedif: mods/unterminatedif/scripts/init/x\.lua block keywords unbalanced'
+
+# 15. repeat...until balance: matched repeat/until -> OK, missing until -> FAIL
+fixture 15a repeatok
+mkdir -p "$TMP/15a/mods/repeatok/scripts/init"
+printf 'repeat print(1) until x\nif a then print(2) end\n' > "$TMP/15a/mods/repeatok/scripts/init/x.lua"
+fixture 15b repeatbad
+mkdir -p "$TMP/15b/mods/repeatbad/scripts/init"
+printf 'repeat print(1)\nif a then print(2) end\n' > "$TMP/15b/mods/repeatbad/scripts/init/x.lua"
+check_two 15a 0 '^OK$' 15b 1 '^FAIL repeatbad: mods/repeatbad/scripts/init/x\.lua repeat/until unbalanced'
+
+# 16. a '--' inside a string literal is not a line comment, so the quotes stay paired
+# and the real if/end still balances (comment passes before strings miscounted them)
+fixture 16 stringwithdashes
+mkdir -p "$TMP/16/mods/stringwithdashes/scripts/init"
+printf 'local lines = {\n  "-- end"\n}\nif x then print("hi") end\n' > "$TMP/16/mods/stringwithdashes/scripts/init/x.lua"
+run_validate 16
+check 16 0 '^OK$'
+
+# 17. a for header that spans several lines with a nested loop inside it: the outer
+# do belongs to the outer for, not to the nested one
+fixture 17 multilineforheader
+mkdir -p "$TMP/17/mods/multilineforheader/scripts/init"
+printf 'for _, b in ipairs({\n  { function() for i = 1, 2 do print(i) end end }\n}) do\n  print(b)\nend\n' > "$TMP/17/mods/multilineforheader/scripts/init/x.lua"
+run_validate 17
+check 17 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

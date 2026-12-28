@@ -19,3 +19,25 @@
 - `scripts/validate.sh` rejected `# comment with text` lines (its regex matched
   only a bare `#`), which contradicts AGENTS.md and this job's requirement for
   explanatory comments. Fixed the regex instead of deleting the comments.
+- Review fix: the settings file has one candidate path (`mods/beastforge-weaponry/...`);
+  `UtilityT.readFile` is the fallback for that same path, since a KenshiLua script
+  cannot know its own folder and a bare filename also resolves to the install root.
+- The startup report reads `config`, not the default tables, so it shows the values
+  the settings file actually set.
+- `scripts/test-lua-settings.py` runs the init script in `lupa` (installed here) as a
+  behaviour check; it skips with exit 0 if lupa is missing. Still not the game's LuaJIT.
+- Key coverage is read from the Lua source as all-caps identifiers with comments
+  stripped, minus identifiers introduced by `local X =` (MOD_NAME, SETTINGS_PATH,
+  FLAGS, NUMERIC), so the script's own variables are not mistaken for tunables.
+- The mesh check uses the absolute game path from AGENTS.md and is skipped when that
+  folder does not exist, so the test still passes without the game installed.
+- Weapon meshes and the six standalone bench meshes are checked; the six armour bench
+  meshes are skipped because they point at `./mods/BBGoatsBeastforge/Buildings/Meshes/`,
+  which lives in the Steam Workshop download (id 3282759164) rather than under the
+  game's `mods/` folder. Beastforge does ship those meshes as loose files; they are
+  just not in the game install directory the check uses.
+- The review asked for the wrong bench-mesh justification to be corrected in
+  assumptions.md as well as the code comment and CHANGELOG, so this step touched that
+  file even though the original step listed a narrower file set.
+- The CHANGELOG 0.3 line "that script is still TODO" was pointed at 0.4, since the
+  init script now exists.
