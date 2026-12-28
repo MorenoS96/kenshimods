@@ -41,3 +41,32 @@
   file even though the original step listed a narrower file set.
 - The CHANGELOG 0.3 line "that script is still TODO" was pointed at 0.4, since the
   init script now exists.
+- Settings grammar now rejects a `#` inside a value (`DAMAGE_SCALE=1.5 # note`), matching
+  the in-game reader and scripts/test-records.py; quoted values like `LOG_FILE=""` stay legal.
+- Case 19 was added because it pins a distinct expectation (quoting stays legal) that
+  case 18 alone would not cover.
+- The grammar was narrowed in `validate.sh` rather than making the Lua reader lenient about
+  inline comments: the reader is the thing that runs in the game, so the gate follows it
+  (documented in docs/plans/settings-grammar-consistency.md).
+- Quoted values are part of the grammar (`LOG_FILE=""` disables the report, `LOG_FILE="report.txt"`
+  writes report.txt); this is stated in the mod README and CHANGELOG 0.5 rather than left to the
+  settings file header alone.
+- `scripts/test-lua-settings.py` counts as a repo test even though `lupa` is not a declared
+  dependency: it prints `SKIP` and exits 0 when `lupa` is absent, so it never blocks a PR.
+- This docs step verified the gate side only (a throwaway settings file containing
+  `DAMAGE_SCALE=1.5 # doubled` now FAILs validate.sh, exit 1).
+- Review fix: the reader did not strip quotes on this branch (a lupa run with `LOG_FILE=""`
+  created a file named `""` and `DAMAGE_SCALE="1.5"` warned "is not a number, keeping 1.0"), so
+  the docs' quoting promise was untrue. Rather than weakening the docs, this step landed the
+  missing `unquote` in `scripts/init/beastforge-weaponry.lua` and the matching strip in
+  `scripts/test-records.py`, and added the lupa cases that pin it. Those files belonged to the
+  sibling subtask, which never landed; the review named landing them here as the fix.
+- `test-records.py`'s settings regex now allows spaces around `=` (`KEY = value`), which the gate
+  and the reader already accepted, so all three checkers read the same grammar.
+- The lupa key-parity check reads the logged report lines instead of the report file, so it still
+  holds when `LOG_FILE=""` turns the report off.
+- Merge resolution: the two branches differed only in test plumbing (report read from the
+  default log file vs from every file the script wrote; key parity read from the report file
+  vs from the KenshiLua log). Kept both: `run()` returns every written path with its contents,
+  the report is their concatenation, and parity is read from the log lines so it survives
+  `LOG_FILE=""`. 19 lupa cases after the merge; CHANGELOG and the plan were updated to say 19.

@@ -1,5 +1,32 @@
 # Changelog — Beastforge Weaponry
 
+## 0.5 — one settings grammar (2026-12-28)
+
+- **validate.sh settings rule**: a settings line is now either blank, a whole line
+  starting with `#`, or `KEY = value` whose value contains no `#`. Inline comments
+  after a value (`DAMAGE_SCALE=1.5 # doubled`) used to pass the gate while
+  `test-records.py` failed on the same line and the in-game reader silently kept the
+  default; all three now use the same rule. Fixture cases 18a/18b (inline comment
+  fails, the same line without it passes) and 19 (a quoted value stays legal) pin it.
+- **The reader honours quoted values**: `unquote` strips one surrounding pair of `"` from every
+  value before parsing, so `LOG_FILE=""` disables the startup report instead of creating a file
+  literally named `""`, and `LOG_FILE="report.txt"` writes `report.txt`. `test-records.py` strips
+  the same pair (and now accepts spaces around `=`, like the gate and the reader do), so all three
+  checkers agree on `KEY = value` with optional quotes.
+- **`scripts/test-lua-settings.py`** — the `lupa` behaviour test for
+  `scripts/init/beastforge-weaponry.lua` (parsing, clamping, the report) — is now named
+  in the root README, the root AGENTS.md and this README's Checks block; it prints `SKIP`
+  and exits 0 when `lupa` is not installed. It went from 10 to 19 cases: the new ones pin
+  `LOG_FILE=""` writing no file at all, `LOG_FILE="custom-report.txt"` writing
+  `custom-report.txt` (not a file named `"custom-report.txt"`), `DAMAGE_SCALE="1.5"` parsing
+  as 1.5, `DAMAGE_SCALE=1.5 # doubled` warning "is not a number, keeping 1.0", and
+  `ENABLE_GARRU=yes` warning "is not 0 or 1, keeping 1".
+- **Docs**: the grammar is written out in this README's Tunables section and in
+  `mods/beastforge-weaponry/AGENTS.md` deliverable 3; see
+  [docs/plans/settings-grammar-consistency.md](docs/plans/settings-grammar-consistency.md).
+- **Still TODO, by a human** (unchanged from 0.4): the `beastforge-weaponry.mod` binary
+  in the FCS, and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.4 — settings reader, validator tokeniser, drift tests (2026-12-28)
 
 - **`mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`**: the KenshiLua
