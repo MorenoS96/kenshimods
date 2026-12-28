@@ -63,6 +63,11 @@ local function trim(s)
   return s:match("^%s*(.-)%s*$")
 end
 
+-- a value may be quoted: LOG_FILE="" means empty (no report), "report.txt" means report.txt
+local function unquote(s)
+  return s:match('^"(.*)"$') or s
+end
+
 local function clampNumber(name, value, min, max)
   if value < min then
     logWarn("settings: " .. name .. "=" .. value .. " is below the minimum (" .. min .. "), using " .. min)
@@ -91,12 +96,12 @@ if not settingsPath then
 else
   log("settings: read " .. settingsPath)
   -- the grammar validate.sh accepts: KEY=value (spaces around = allowed),
-  -- # comments, blank lines
+  -- # whole-line comments, blank lines; no # after a value
   for rawLine in content:gmatch("[^\r\n]*") do
     local line = trim(rawLine)
     local eq = line ~= "" and line:sub(1, 1) ~= "#" and line:find("=")
     if eq then
-      local key, raw = trim(line:sub(1, eq - 1)), trim(line:sub(eq + 1))
+      local key, raw = trim(line:sub(1, eq - 1)), unquote(trim(line:sub(eq + 1)))
       if FLAGS[key] ~= nil then
         local value = tonumber(raw)
         if value == 0 or value == 1 then config[key] = value

@@ -43,7 +43,12 @@ def check(name, condition, detail=""):
 
 
 def run(lua_source, settings_text=None, utility_text=None):
-    """Run the script in a temp dir; return (log_lines, report_file_contents)."""
+    """Run the script in a temp dir; return (log_lines, report_file_contents, written_files).
+
+    written_files maps every path the script left in the mod folder (not the
+    settings file, not the script itself) to its contents, so a test can prove
+    a report was written where it should not have been, e.g. a file named "".
+    """
     root = tempfile.mkdtemp()
     os.chdir(root)
     os.makedirs(MOD + "/scripts/init", exist_ok=True)
@@ -64,13 +69,15 @@ def run(lua_source, settings_text=None, utility_text=None):
                     "local h = io.open('%s', 'r') return h and h:read('*a') end }" % alt)
     lua.execute(lua_source)
     lines = str(lua.eval("table.concat(LOG_LINES, '\\n')")).splitlines()
-    report = ""
-    log_path = MOD + "/beastforge-weaponry_log.txt"
-    if os.path.exists(log_path):
-        with open(log_path) as fh:
-            report = fh.read()
+    written = {}
+    for dirpath, _, filenames in os.walk(MOD):
+        for name in filenames:
+            path = os.path.join(dirpath, name)
+            if path != SETTINGS and not path.startswith(MOD + "/scripts"):
+                with open(path) as fh:
+                    written[path] = fh.read()
     shutil.rmtree(root)
-    return lines, report
+    return lines, written.get(MOD + "/beastforge-weaponry_log.txt", ""), written
 
 
 with open(SCRIPT) as fh:
@@ -83,7 +90,7 @@ for line in open(SETTINGS):
     match = KEY.match(line.strip())
     if match:
         settings_keys.add(match.group(1))
-lines, report = run(source, settings_text=open(SETTINGS).read())
+lines, report, _ = run(source, settings_text=open(SETTINGS).read())
 reported_keys = {m.group(1) for m in (KEY.match(l) for l in report.splitlines()) if m}
 check("key parity: every settings key is reported", settings_keys <= reported_keys,
       "report lines: " + repr(report.splitlines()))
@@ -91,7 +98,7 @@ check("key parity: no reported key is missing from the settings file", reported_
       "report lines: " + repr(report.splitlines()))
 
 # 2. user-set values are reported, not the defaults (review finding 1)
-lines, report = run(source, settings_text="""
+lines, report, _ = run(source, settings_text="""
 ENABLE_LEVIATHAN = 0
 STANDALONE_MODE=1
 RESEARCH_REQUIRED = 2
@@ -109,17 +116,45 @@ check("bad flag warning keeps the value already in config",
 
 # 3. io.open blocked: UtilityT.readFile fallback reads the mod folder path
 #    (review finding 2 - an empty cwd means io.open cannot find anything)
-lines, _ = run(source, settings_text=None, utility_text="ENABLE_GARRU=0\nDAMAGE_SCALE=1.5\nLOG_FILE=")
+lines, _, _ = run(source, settings_text=None, utility_text="ENABLE_GARRU=0\nDAMAGE_SCALE=1.5\nLOG_FILE=")
 check("UtilityT fallback reports ENABLE_GARRU=0",
       any("ENABLE_GARRU=0" in line for line in lines), repr(lines))
 check("UtilityT fallback reports the mod folder path",
       any("settings: read " + MOD + "/beastforge-weaponry_settings.txt" in line for line in lines), repr(lines))
 
 # 4. no settings file anywhere: defaults, with a warning
-lines, _ = run(source, settings_text=None)
+lines, _, _ = run(source, settings_text=None)
 check("missing settings file warns and uses defaults",
       any("no settings file at " + MOD + "/beastforge-weaponry_settings.txt, using defaults" in line for line in lines)
       and any("ENABLE_BONE_DOG=1" in line for line in lines), repr(lines))
+
+# 5. the grammar the settings header declares: a value may be quoted, and
+#    LOG_FILE="" (empty after the quotes are stripped) disables the report.
+lines, _, written = run(source, settings_text='LOG_FILE=""\nDAMAGE_SCALE=1.00\n')
+check('LOG_FILE="" writes no report file', not written, repr(sorted(written)))
+check('LOG_FILE="" logs no startup-report line',
+      not any("startup report written to" in line for line in lines), repr(lines))
+
+lines, _, written = run(source, settings_text='LOG_FILE="custom-report.txt"\nDAMAGE_SCALE=1.00\n')
+check('LOG_FILE="custom-report.txt" writes mods/beastforge-weaponry/custom-report.txt',
+      MOD + "/custom-report.txt" in written and "DAMAGE_SCALE=1.0" in written[MOD + "/custom-report.txt"],
+      repr(sorted(written)))
+check('LOG_FILE="custom-report.txt" logs the report path',
+      any("startup report written to " + MOD + "/custom-report.txt" in line for line in lines), repr(lines))
+
+lines, report, _ = run(source, settings_text='DAMAGE_SCALE="1.5"\nLOG_FILE="beastforge-weaponry_log.txt"\n')
+check('quoted numeric DAMAGE_SCALE="1.5" is accepted', "DAMAGE_SCALE=1.5" in report.splitlines(), repr(report.splitlines()))
+
+# 6. an inline # after a value is not grammar: it stays in the value and fails to parse
+lines, report, _ = run(source, settings_text='DAMAGE_SCALE=1.5 # doubled\n')
+check('inline comment warns that the value is not a number',
+      any("DAMAGE_SCALE=1.5 # doubled is not a number, keeping 1.0" in line for line in lines), repr(lines))
+check('inline comment keeps the DAMAGE_SCALE default in the report', "DAMAGE_SCALE=1.0" in report.splitlines(), repr(report.splitlines()))
+
+lines, report, _ = run(source, settings_text='ENABLE_GARRU=yes\n')
+check('non-numeric flag warns and keeps the default',
+      any("ENABLE_GARRU=yes is not 0 or 1, keeping 1" in line for line in lines), repr(lines))
+check('ENABLE_GARRU=yes still reports the kept value', "ENABLE_GARRU=1" in report.splitlines(), repr(report.splitlines()))
 
 print("-----")
 print("%d passed, %d failed" % (passed, failed))
