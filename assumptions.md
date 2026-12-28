@@ -104,3 +104,27 @@
 - `test.sh` has no fixture suite of its own because every check it runs is already
   pinned (21 validator fixtures, the record test, 19 `lupa` cases); it was verified by
   running it from the repo root and from `/tmp`.
+
+## Docs step: recording the validate.sh long-comment/long-string fix
+
+- Only level ≥ 1 was broken: the level-0 forms (`--[[ ]]`, `[[ ]]`) already matched and are
+  pinned by fixture 13, so the fix extends the two existing regex alternatives rather than
+  rewriting the tokeniser.
+- No Lua lexer was added: `lupa` or a hand-written tokeniser is heavier than a block count
+  needs, and the `shortcut:` comment keeps the upgrade path named for whoever wants it.
+- The unterminated-quote gap stays a shortcut on purpose — Lua allows literal newlines
+  inside `"..."`, so greedy matching matches a lexer on well-formed input, and an
+  unterminated quote is a syntax error the game's Lua rejects too.
+- Four fixture files chosen to cover both new forms plus a guard pair (22 long comment, 23
+  long string, 24a/24b), and 24a/24b share one `check_two`, so the suite counts three new
+  assertions and reads `24 passed, 0 failed`.
+- Records-schema rules in `validate.sh` got no fixtures in this step: unrelated second
+  improvement, kept as a follow-up in the plan note.
+- `docs/plans/validate-lua-long-comments.md` already existed as the planning record (commit
+  `d59193b`); this step rewrote it into the landed-record shape of
+  `docs/plans/repo-test-harness.md`, keeping the decisions and the plan.json pointer.
+- No `.mod` binary is produced: the FCS is a Windows GUI app under Proton and cannot be
+  driven headlessly (AGENTS.md rule 2), so the human still builds the `.mod` and the meshes.
+- This step touched only the three `.md` files; `./scripts/test.sh` was re-run afterwards and
+  printed `4 checks, 4 green` with exit 0 (lupa 2.9 installed, so `test-lua-settings.py`
+  ran 19 cases instead of printing `SKIP`).
