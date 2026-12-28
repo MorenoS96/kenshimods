@@ -311,3 +311,78 @@ game's LuaJIT under KenshiLua, so in-game behaviour is still unverified.
   lupa` step's real CI behaviour is untested here; only the SKIP path is proven.
 - `scripts/test.sh` is not covered by a fixture test; it is a thin wrapper and is
   exercised by the four runs above.
+
+## Step: fix validate.sh Lua tokeniser for level-N long comments/strings (fixtures 22-24)
+
+**Chosen step:** the validator false-FAIL. `scripts/validate.sh` stripped only level-0
+Lua comments/strings (`--[[...]]` and `[[...]]`), so a valid mod script using
+`--[==[ ... ]==]` or `[=[ ... ]=]` was rejected.
+
+Reproduced before editing, exactly as reported:
+
+```sh
+mkdir -p /tmp/reprobug/mods/m/scripts/init
+printf '' > /tmp/reprobug/mods/m/m.mod
+printf -- '--[==[ line one\nline two with an end\n]==]\nif a then print(1) end\n' \
+  > /tmp/reprobug/mods/m/scripts/init/x.lua
+cd /tmp/reprobug && bash <repo>/scripts/validate.sh
+# FAIL m: mods/m/scripts/init/x.lua block keywords unbalanced (opens=1 ends=2)   exit 1
+printf 'local s = [=[ an end here ]=]\nprint(s)\n' > /tmp/reprobug/mods/m/scripts/init/x.lua
+bash <repo>/scripts/validate.sh
+# FAIL m: mods/m/scripts/init/x.lua block keywords unbalanced (opens=0 ends=1)   exit 1
+```
+
+**Red state** — fixtures 22-24 added, validate.sh untouched (`./scripts/test-validate.sh`,
+exit 1; the 21 old cases still pass):
+
+```
+PASS 1
+PASS 2
+PASS 3
+PASS 4
+PASS 5
+PASS 6
+PASS 7
+PASS 8
+PASS 9
+PASS 10
+PASS 11
+PASS 12
+PASS 13
+PASS 14
+PASS 15a + 15b
+PASS 16
+PASS 17
+PASS 18a + 18b
+PASS 19
+PASS 20
+PASS 21
+FAIL 22: expected exit 0 matching /^OK$/, got exit 1: FAIL longcommentlevel1: mods/longcommentlevel1/scripts/init/x.lua block keywords unbalanced (opens=1 ends=2)
+FAIL 23: expected exit 0 matching /^OK$/, got exit 1: FAIL longstringlevel1: mods/longstringlevel1/scripts/init/x.lua block keywords unbalanced (opens=0 ends=1)
+PASS 24a + 24b
+-----
+22 passed, 2 failed
+```
+
+(24a/24b already pass in the red state: the old regex reads the whole `--[==[ ... ]==]`
+line as a line comment, so it never sees the inner `end` — they pin that a genuinely
+missing `end` is still caught, which is why the pair is kept.)
+
+**Green state** after the one-line regex fix: `./scripts/test-validate.sh` prints
+`24 passed, 0 failed` (check_two counts the 24a/24b pair as one check) and
+`./scripts/test.sh` prints `4 checks, 4 green` and exits 0. `test-lua-settings.py`
+ran in lupa here (19 passed), not SKIP.
+
+Only the SKIP regex and its `shortcut:` comment were touched; the settings grammar,
+records schema and stack-based do/for pairing are unchanged and the 21 old fixtures
+still pass.
+
+**Assumptions for this step**
+- "Unterminated quote" is the remaining known limit of regex stripping, as the new
+  shortcut comment says; a real Lua lexer (lupa or a tokenising parser) is the upgrade
+  path.
+- Fixtures get a dummy empty `.mod` so OK/FAIL can only come from the Lua check, like
+  cases 6/9/19.
+- No binary `.mod` is produced by this job: the FCS is a Windows GUI app and there is
+  no Lua interpreter on this machine (AGENTS.md rule 2). This step adds no mod content
+  at all, only validator fixtures.

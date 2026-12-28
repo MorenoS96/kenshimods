@@ -6,7 +6,7 @@
 #
 # All cases pass and pin validate.sh's behaviour: records/*.json validation,
 # KEY = value settings where a value may not contain '#' (no inline comments),
-# whole-line # comments and blank lines, elseif-aware Lua block counting,
+# whole-line # comments and blank lines, elseif-aware Lua block counting, level-N Lua long comments/long strings,
 # settings files nested in subdirectories.
 set -u
 
@@ -213,6 +213,35 @@ check 20 0 '^OK$'
 mkdir -p "$TMP/21/mods"
 run_validate 21
 check 21 0 '^OK$'
+
+# 22. a level-1 long comment --[==[ ... ]==] containing 'end' is stripped, so the
+# real if/end still balances. Evidence is a dummy .mod so the result comes from Lua.
+fixture 22 longcommentlevel1
+printf '' > "$TMP/22/mods/longcommentlevel1/longcommentlevel1.mod"
+mkdir -p "$TMP/22/mods/longcommentlevel1/scripts/init"
+printf -- '--[==[ line one\nline two with an end\n]==]\nif a then print(1) end\n' > "$TMP/22/mods/longcommentlevel1/scripts/init/x.lua"
+run_validate 22
+check 22 0 '^OK$'
+
+# 23. a level-1 long string [=[ ... ]=] containing 'end' is stripped the same way
+fixture 23 longstringlevel1
+printf '' > "$TMP/23/mods/longstringlevel1/longstringlevel1.mod"
+mkdir -p "$TMP/23/mods/longstringlevel1/scripts/init"
+printf 'local s = [=[ an end here ]=]\nprint(s)\n' > "$TMP/23/mods/longstringlevel1/scripts/init/x.lua"
+run_validate 23
+check 23 0 '^OK$'
+
+# 24a/24b. a level-1 long comment does not hide a genuinely missing 'end': with only
+# 'if a then' the validator still FAILs, and adding the end makes the same file OK.
+fixture 24a unbalancednexttolongcomment
+printf '' > "$TMP/24a/mods/unbalancednexttolongcomment/unbalancednexttolongcomment.mod"
+mkdir -p "$TMP/24a/mods/unbalancednexttolongcomment/scripts/init"
+printf -- '--[==[ an end inside ]==]\nif a then\n' > "$TMP/24a/mods/unbalancednexttolongcomment/scripts/init/x.lua"
+fixture 24b unbalancednexttolongcommentfixed
+printf '' > "$TMP/24b/mods/unbalancednexttolongcommentfixed/unbalancednexttolongcommentfixed.mod"
+mkdir -p "$TMP/24b/mods/unbalancednexttolongcommentfixed/scripts/init"
+printf -- '--[==[ an end inside ]==]\nif a then\nend\n' > "$TMP/24b/mods/unbalancednexttolongcommentfixed/scripts/init/x.lua"
+check_two 24a 1 '^FAIL unbalancednexttolongcomment: mods/unbalancednexttolongcomment/scripts/init/x\.lua block keywords unbalanced \(opens=1 ends=0\)$' 24b 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"
