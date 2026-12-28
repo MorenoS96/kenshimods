@@ -17,7 +17,7 @@ iterated). All roadmap items in README/docs/plans/CHANGELOG are either done or e
 needs no Kenshi, FCS or Lua runtime.
 
 Baseline on this branch (all green, exit 0):
-`validate.sh` OK · `test-validate.sh` 19 passed · `test-records.py` OK: 8 weapons, 12 benches, 13
+`validate.sh` OK · `test-validate.sh` 21 passed · `test-records.py` OK: 8 weapons, 12 benches, 13
 settings · `test-lua-settings.py` 19 passed (lupa 2.9 installed).
 
 ## Design decisions
@@ -26,14 +26,14 @@ settings · `test-lua-settings.py` 19 passed (lupa 2.9 installed).
    stdlib; `test-validate.sh` is the closest sibling). No new dependency, no build step.
 2. **`test.sh` does the `cd "$(dirname "$0")/.."`**, not `validate.sh`. `test-validate.sh` runs
    `validate.sh` with cwd inside a fixture temp dir; making `validate.sh` cd to its own repo root
-   would break all 19 fixtures. Verified by reading `run_validate()` in `test-validate.sh`.
+   would break all 21 fixtures. Verified by reading `run_validate()` in `test-validate.sh`.
 3. **Order: `validate.sh` first**, then `test-validate.sh`, `test-records.py`,
    `test-lua-settings.py` — rule 4 says the structure gate must pass, so a structure failure is
    reported before the deeper checks.
 4. **Missing `lupa` does not break CI.** `test-lua-settings.py` already prints `SKIP` and exits 0;
    the workflow installs lupa with `continue-on-error: true` so the 19 cases really run in CI.
 5. **`test.sh` gets no fixture suite of its own.** It is a loop over scripts whose behaviour is
-   already pinned by 19 + 19 + record cases. It is verified by running it (repo root and from
+   already pinned by 21 + 19 + record cases. It is verified by running it (repo root and from
    `/tmp`) and by showing it exits 1 against a temp copy of the repo with a broken settings file.
 6. **Docs stay per-mod**: the repo has only `CHANGELOG-beastforge-weaponry.md`, and previous jobs
    recorded validator changes there, so the harness change is recorded there plus a new plan note in
@@ -60,7 +60,7 @@ $ cd /tmp && python3 <repo>/scripts/test-records.py
 FileNotFoundError: mods/beastforge-weaponry/records/weapons.json    -> exit 1
 $ cd /tmp && python3 <repo>/scripts/test-lua-settings.py
 FileNotFoundError: mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua -> exit 1
-$ cd /tmp && bash <repo>/scripts/test-validate.sh   -> 19 passed, 0 failed   (only cwd-safe check)
+$ cd /tmp && bash <repo>/scripts/test-validate.sh   -> 21 passed, 0 failed   (only cwd-safe check)
 ```
 
 `scripts/test-validate.sh:100-101` writes the same fixture file twice with identical content
@@ -84,7 +84,7 @@ $ cd /tmp && bash <repo>/scripts/test-validate.sh   -> 19 passed, 0 failed   (on
   subtask 3 appends to them rather than replacing them.
 - **Resolved (auto): no `answers.md` was staged in the control directory**, so each question above is
   answered from the repo and the runs re-verified on this branch. Baseline confirmed: `validate.sh`
-  OK (exit 0), `test-validate.sh` 19 passed, `test-records.py` "OK: 8 weapons, 12 benches, 13
+  OK (exit 0), `test-validate.sh` 21 passed, `test-records.py` "OK: 8 weapons, 12 benches, 13
   settings", `test-lua-settings.py` 19 passed; `git ls-files` = 25 files with no `.github/`; `scripts/`
   holds exactly the four checks, all mode 755; `docs/mod-workflow.md` names no commands; the `FAIL *`
   really comes from `for dir in mods/*/; do` at validate.sh line 5, and the duplicate printf is at

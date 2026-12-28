@@ -13,11 +13,15 @@ Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 ## Validate & test
 
 ```sh
+./scripts/test.sh            # runs every check below in one command
 ./scripts/validate.sh         # structure check on every mods/<name>/
 ./scripts/test-validate.sh    # fixture tests for validate.sh itself
 ./scripts/test-records.py     # Beastforge Weaponry records are complete and consistent
 ./scripts/test-lua-settings.py # Beastforge settings reader, run in lupa
 ```
+
+CI (`.github/workflows/tests.yml`) runs `./scripts/test.sh` on every push and pull
+request, so nothing can merge with a failing check.
 
 `validate.sh` checks that each mod has a `.mod`, `scripts/init/*.lua` or
 `records/*.json`, that settings files are only blank lines, whole-line `#`
