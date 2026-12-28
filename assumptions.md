@@ -93,3 +93,14 @@
 - No fixture test was added for `scripts/test.sh` itself — the step's file list
   excluded anything new under `scripts/` besides `test.sh`, and its pass and fail
   paths are demonstrated by the four runs in `result.md`.
+
+## Docs step: naming `./scripts/test.sh` as the single gate
+
+- `test.sh` does the `cd` to the repo root, not `validate.sh`, because
+  `test-validate.sh` runs `validate.sh` with cwd inside each fixture temp dir; making
+  the gate cwd-independent would break all 21 fixtures.
+- CI does not fail when `lupa` is missing: the workflow's `pip install lupa` is
+  best-effort and `test-lua-settings.py` prints `SKIP` and exits 0 on its own.
+- `test.sh` has no fixture suite of its own because every check it runs is already
+  pinned (21 validator fixtures, the record test, 19 `lupa` cases); it was verified by
+  running it from the repo root and from `/tmp`.
