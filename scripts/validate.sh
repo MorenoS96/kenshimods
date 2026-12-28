@@ -10,9 +10,11 @@ for dir in mods/*/; do
     echo "FAIL $name: needs a .mod file, scripts/init/*.lua or records/*.json"; fail=1
   fi
 
-  # settings files anywhere under the mod dir, not just at its root
+  # settings files anywhere under the mod dir, not just at its root. A line is blank, a
+  # whole-line # comment, or KEY = value, and the value may not contain '#' - the in-game
+  # reader takes everything after '=' as the value, so an inline comment is unparsable.
   while IFS= read -r f; do
-    if grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*.*)$|^[[:space:]]*$' "$f" >/dev/null; then
+    if grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*[^#]*)$|^[[:space:]]*$' "$f" >/dev/null; then
       echo "FAIL $name: $f has lines that are not KEY=value or # comments"; fail=1
     fi
   done < <(find "$dir" -name '*settings*.txt')
