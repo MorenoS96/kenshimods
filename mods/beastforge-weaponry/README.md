@@ -113,7 +113,7 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
 ## Checks
 
 ```sh
-./scripts/test.sh          # every check below, in one command, from any cwd
+./scripts/test.sh          # every check below, in one command (run from the repo root)
 ./scripts/validate.sh        # repo structure check -> OK
 ./scripts/test-validate.sh   # fixture tests for the validator
 ./scripts/test-records.py    # records complete, scrap counts match the seed,
