@@ -1,96 +1,63 @@
-# result — init script honours `LOG_FILE=""`, grammar pinned with lupa tests
+# result — validate.sh no longer FAILs when mods/ is absent or empty
 
-Files touched (only these three, as the step said):
+Files touched (only these two, as the step said):
 
-- `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
-- `scripts/test-lua-settings.py`
-- `mods/beastforge-weaponry/beastforge-weaponry_settings.txt`
+- `scripts/validate.sh`
+- `scripts/test-validate.sh`
 
 ## The bug, reproduced before the fix
 
-Tests were written first and run against the unmodified script
-(`./scripts/test-lua-settings.py`, lupa 2.9): the 5 new cases failed, which
-reproduces the report exactly — a settings line `LOG_FILE=""` creates a file
-literally named `""` and logs the report path for it:
+Running the gate from a directory with no `mods/` (bash 5.3.9 on this machine):
 
 ```
-FAIL LOG_FILE="" writes no report file: ['mods/beastforge-weaponry/""']
-FAIL LOG_FILE="" logs no startup-report line: [..., '[BeastforgeWeaponry] LOG_FILE=""',
-  '[BeastforgeWeaponry] beastforge-weaponry loaded from mods/beastforge-weaponry/beastforge-weaponry_settings.txt',
-  '[BeastforgeWeaponry] startup report written to mods/beastforge-weaponry/""']
-FAIL LOG_FILE="custom-report.txt" writes mods/beastforge-weaponry/custom-report.txt: ['mods/beastforge-weaponry/"custom-report.txt"']
-FAIL LOG_FILE="custom-report.txt" logs the report path: [..., 'startup report written to mods/beastforge-weaponry/"custom-report.txt"']
-FAIL quoted numeric DAMAGE_SCALE="1.5" is accepted: []
-PASS inline comment warns that the value is not a number
-PASS inline comment keeps the DAMAGE_SCALE default in the report
-PASS non-numeric flag warns and keeps the default
-PASS ENABLE_GARRU=yes still reports the kept value
+$ cd /tmp && bash <repo>/scripts/validate.sh
+find: ‘mods/*/’: No such file or directory
+FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json
+find: ‘mods/*/’: No such file or directory
+find: ‘mods/*/’: No such file or directory
+find: ‘mods/*/’: No such file or directory
+find: ‘mods/*/’: No such file or directory
+exit=1
+```
+
+`for dir in mods/*/; do` does not expand when there is no match, so bash iterates
+the literal string `mods/*/`, `basename` yields `*`, and the mod-existence check
+fails for a mod that does not exist.
+
+## Red first
+
+Cases 20 (no `mods/` directory at all) and 21 (`mods/` present but empty) were
+added before the fix, in the existing fixture style, and failed as expected:
+
+```
+$ ./scripts/test-validate.sh   # before the fix
+PASS 1 ... PASS 19
+FAIL 20: expected exit 0 matching /^OK$/, got exit 1: FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json
+FAIL 21: expected exit 0 matching /^OK$/, got exit 1: FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json
 -----
-14 passed, 5 failed
+19 passed, 2 failed
+exit=1
 ```
 
 ## The fix
 
-One helper in the init script, applied to every parsed value (so
-`LOG_FILE="report.txt"`, `DAMAGE_SCALE="1.5"` and `LOG_FILE=""` all behave as
-the settings header documents):
+One line in `scripts/validate.sh`, nothing else changed:
 
-```lua
--- a value may be quoted: LOG_FILE="" means empty (no report), "report.txt" means report.txt
-local function unquote(s)
-  return s:match('^"(.*)"$') or s
-end
+```bash
+# nullglob makes mods/*/ expand to nothing when no mod directory exists, instead of
+# iterating the literal pattern and FAILing on a mod called '*'.
+shopt -s nullglob
 ```
 
-```lua
-local key, raw = trim(line:sub(1, eq - 1)), unquote(trim(line:sub(eq + 1)))
-```
-
-An inline `#` after a value is still not stripped: it stays in the value, fails
-`tonumber`, and the script warns and keeps the default — that is the decided
-grammar, and it is now pinned by tests. The settings header gained one comment
-line stating that grammar. The 13 keys, their values and the clamp ranges in the
-comments are unchanged.
-
-`run()` in `scripts/test-lua-settings.py` now returns a third value, `written`:
-every file the script left in the mod folder, so a test can prove a report was
-(or was not) written at a path the settings file named.
+The settings grammar, the Lua block checker and the records schema check are byte
+identical, and no existing fixture's error message wording changed. In
+`scripts/test-validate.sh` the duplicated `printf` in case 6 (identical line
+written twice to `mods/spacesettings/settings.txt`) was deleted; case 6 still
+passes.
 
 ## Verification (all four repo checks, run on this branch)
 
 ```
-$ ./scripts/validate.sh
-OK
-exit=0
-
-$ ./scripts/test-lua-settings.py
-PASS key parity: every settings key is reported
-PASS key parity: no reported key is missing from the settings file
-PASS report shows ENABLE_LEVIATHAN=0
-PASS report shows STANDALONE_MODE=1
-PASS report shows clamped DAMAGE_SCALE=2.0
-PASS report shows clamped MIN_SMITHING_SKILL=80
-PASS bad flag warning keeps the value already in config
-PASS UtilityT fallback reports ENABLE_GARRU=0
-PASS UtilityT fallback reports the mod folder path
-PASS missing settings file warns and uses defaults
-PASS LOG_FILE="" writes no report file
-PASS LOG_FILE="" logs no startup-report line
-PASS LOG_FILE="custom-report.txt" writes mods/beastforge-weaponry/custom-report.txt
-PASS LOG_FILE="custom-report.txt" logs the report path
-PASS quoted numeric DAMAGE_SCALE="1.5" is accepted
-PASS inline comment warns that the value is not a number
-PASS inline comment keeps the DAMAGE_SCALE default in the report
-PASS non-numeric flag warns and keeps the default
-PASS ENABLE_GARRU=yes still reports the kept value
------
-19 passed, 0 failed
-exit=0
-
-$ ./scripts/test-records.py
-OK: 8 weapons, 12 benches, 13 settings
-exit=0
-
 $ ./scripts/test-validate.sh
 PASS 1
 PASS 2
@@ -109,28 +76,52 @@ PASS 14
 PASS 15a + 15b
 PASS 16
 PASS 17
+PASS 18a + 18b
+PASS 19
+PASS 20
+PASS 21
 -----
-17 passed, 0 failed
+21 passed, 0 failed
+exit=0
+
+$ ./scripts/validate.sh
+OK
+exit=0
+
+$ cd /tmp && bash <repo>/scripts/validate.sh
+OK
+exit=0
+
+$ ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+exit=0
+
+$ ./scripts/test-lua-settings.py
+PASS key parity: every settings key is reported
+PASS key parity: no reported key is missing from the settings file
+PASS report shows ENABLE_LEVIATHAN=0
+PASS report shows STANDALONE_MODE=1
+PASS report shows clamped DAMAGE_SCALE=2.0
+PASS report shows MIN_SMITHING_SKILL=80
+PASS bad flag warning keeps the value already in config
+PASS UtilityT fallback reports ENABLE_GARRU=0
+PASS UtilityT fallback reports the mod folder path
+PASS missing settings file warns and uses defaults
+PASS LOG_FILE="" writes no report file, not even one named ""
+PASS LOG_FILE="" logs no startup-report line
+PASS LOG_FILE="custom-report.txt" writes mods/beastforge-weaponry/custom-report.txt, not a file named "custom-report.txt"
+PASS LOG_FILE="custom-report.txt" logs the report path
+PASS quoted numeric DAMAGE_SCALE="1.5" is parsed as 1.5
+PASS inline comment warns that the value is not a number
+PASS inline comment keeps the DAMAGE_SCALE default in the report
+PASS non-numeric flag warns and keeps the default
+PASS ENABLE_GARRU=yes still reports the kept value
+-----
+19 passed, 0 failed
 exit=0
 ```
 
 ## What still needs a human (AGENTS.md rule 2)
 
-There is no Kenshi and no Lua runtime on this machine — the lupa test is a real
-Lua 5.x interpreter but not the game's LuaJIT under KenshiLua. A human must run
-this init script in the in-game Script Editor (Ctrl+Shift+L) on a real install
-to confirm the report file appears in `mods/beastforge-weaponry/` and that
-`KenshiLua.log` / `UtilityT.readFile` behave as assumed, and must build the
-binary `beastforge-weaponry.mod` in the FCS.
-
-## Choices made here (the step's file list did not include assumptions.md)
-
-- Quote stripping is applied to every value, not just `LOG_FILE`, which is what
-  the decided grammar says ("stripping the surrounding quotes happens before
-  parsing").
-- The settings header line was added as a `#` comment immediately after the
-  existing header comment block; no key, value or clamp range was touched.
-- `test-validate.sh` was run unchanged; the inline-comment rejection fixtures
-  belong to subtask 2 and are not added here.
-- A single-sided quote (e.g. `LOG_FILE=report"`) is left as-is: it is not a
-  surrounding pair, so `unquote` returns it unchanged.
+Nothing new: the binary `.mod` files still have to be produced in FCS by a human.
+This change is pure validator plumbing and is fully covered by the fixtures.
