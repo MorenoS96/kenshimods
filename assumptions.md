@@ -45,3 +45,16 @@
   the in-game reader and scripts/test-records.py; quoted values like `LOG_FILE=""` stay legal.
 - Case 19 was added because it pins a distinct expectation (quoting stays legal) that
   case 18 alone would not cover.
+- The grammar was narrowed in `validate.sh` rather than making the Lua reader lenient about
+  inline comments: the reader is the thing that runs in the game, so the gate follows it
+  (documented in docs/plans/settings-grammar-consistency.md).
+- Quoted values are part of the grammar (`LOG_FILE=""` disables the report, `LOG_FILE="report.txt"`
+  writes report.txt); this is stated in the mod README and CHANGELOG 0.5 rather than left to the
+  settings file header alone.
+- `scripts/test-lua-settings.py` counts as a repo test even though `lupa` is not a declared
+  dependency: it prints `SKIP` and exits 0 when `lupa` is absent, so it never blocks a PR.
+- This docs step verified the gate side only (a throwaway settings file containing
+  `DAMAGE_SCALE=1.5 # doubled` now FAILs validate.sh, exit 1). Running the init script in lupa
+  on this branch still logs `LOG_FILE=""` and creates a file named `""`; the quote-stripping in
+  the reader is the sibling subtask's change, so CHANGELOG 0.5 describes the whole 0.5 release,
+  not the state of this branch alone.

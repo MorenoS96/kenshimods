@@ -110,6 +110,20 @@ All three touch disjoint files, so they run in parallel; none needs another's ou
    `mods/beastforge-weaponry/AGENTS.md`, `assumptions.md`,
    `docs/plans/settings-grammar-consistency.md` (new).
 
+## Status — what landed
+
+One grammar now, in the gate and the reader: a settings line is blank, a whole-line `#`
+comment, or `KEY = value` with no `#` in the value. `validate.sh`'s regex rejects inline
+comments (fixture cases 18a/18b and 19 pin it — re-run here: a file containing only
+`DAMAGE_SCALE=1.5 # doubled` now FAILs the gate, exit 1), subtask 1 makes the reader strip a
+surrounding pair of quotes before parsing so `LOG_FILE=""` writes no report file (before that
+change the run above still creates a file literally named `""`), and the lupa cases pin the
+inline-comment warning and the quoted/empty log behaviour. The docs name the grammar in the
+mod README's Tunables section and the mod AGENTS.md deliverable 3, and `./scripts/test-lua-settings.py`
+is now listed in README.md, AGENTS.md and the mod README's Checks block (it prints `SKIP` and
+exits 0 when lupa is absent). Human follow-ups are unchanged: build `beastforge-weaponry.mod` in
+the FCS and replace the placeholder meshes.
+
 ## Open questions
 
 None. The grammar decision (no inline comments; quoted values allowed; `""` disables logging)

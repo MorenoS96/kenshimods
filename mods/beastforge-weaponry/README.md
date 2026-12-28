@@ -35,6 +35,12 @@ human edits it; `scripts/init/beastforge-weaponry.lua` (the settings reader) rea
 it once at game start, clamps any number outside its range to the nearest valid
 value and writes what it loaded to `LOG_FILE`. Defaults match the record stats.
 
+**Grammar:** a settings line is blank, a whole line starting with `#`, or
+`KEY=value` — one key per line, spaces around `=` are fine. There are no inline
+comments: `DAMAGE_SCALE=1.5 # doubled` is not a comment, it is a bad value, and
+`./scripts/validate.sh` rejects it so the gate, `test-records.py` and the reader all
+agree. A value may be quoted, and `LOG_FILE=""` turns the startup report off.
+
 KenshiLua has no setters for item records or craft recipes, so most of these are
 record-level knobs the human types into the FCS when building the `.mod`; the
 script reads, clamps and reports them so the human knows what to type.
@@ -117,6 +123,9 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
                              # (skipped if the game is not installed; the six armour
                              # benches point at the Workshop Beastforge mod folder and
                              # are not checked)
+./scripts/test-lua-settings.py # runs scripts/init/beastforge-weaponry.lua in lupa:
+                               # settings parsing, clamping and the startup report;
+                               # prints SKIP and exits 0 if lupa is not installed
 ```
 
 Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)
