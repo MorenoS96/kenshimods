@@ -2,6 +2,7 @@
 # Read once at game start (KenshiLua init script) - change a value, restart the game.
 # Any number outside its range clamps to the nearest valid value, same as automatic-gates.
 # Defaults here match the stats in records/weapons.json; the FCS .mod is built with those defaults.
+# Grammar: KEY=value or KEY = value, one per line; # lines are comments; do not put a # after a value; a value may be quoted, LOG_FILE="" disables logging.
 
 # --- which animals this mod's weapons are enabled for (1 = on, 0 = off) ---
 ENABLE_BONE_DOG=1
