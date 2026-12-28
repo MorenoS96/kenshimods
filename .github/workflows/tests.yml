@@ -1,0 +1,18 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # test-lua-settings.py prints SKIP and exits 0 when lupa is missing, so
+      # this install is best-effort: CI still passes if lupa cannot be built.
+      - name: install lupa (optional, for the Lua settings test)
+        run: pip install lupa
+        continue-on-error: true
+
+      - name: run every repo check
+        run: ./scripts/test.sh

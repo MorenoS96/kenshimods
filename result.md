@@ -1,64 +1,124 @@
-# result — validate.sh no longer FAILs when mods/ is absent or empty
+# result — `scripts/test.sh` runs every repo check; CI runs it on push/PR
 
-Files touched (only these two, as the step said):
+This merge carries two subtasks. Files changed by the test-harness subtask
+(only the two the step named):
 
-- `scripts/validate.sh`
-- `scripts/test-validate.sh`
+- `scripts/test.sh` (new, 755 like the other scripts in `scripts/`)
+- `.github/workflows/tests.yml` (new)
 
-## The bug, reproduced before the fix
+The sibling subtask on this branch (commit 08cd012) changed `scripts/validate.sh`
+and `scripts/test-validate.sh` so that a missing or empty `mods/` reports OK.
+Nothing else was touched by either subtask: `scripts/test-records.py`,
+`scripts/test-lua-settings.py`, `mods/**` and the docs are unchanged.
 
-Running the gate from a directory with no `mods/` (bash 5.3.9 on this machine):
+## What was reproduced before writing anything
+
+The report is correct: from `/tmp` (a directory with no `mods/`), three of the
+four checks fail. (The `validate.sh` failure was fixed afterwards by the sibling
+subtask's `shopt -s nullglob`; the two Python checks still fail from any cwd
+that is not the repo root.)
 
 ```
-$ cd /tmp && bash <repo>/scripts/validate.sh
-find: ‘mods/*/’: No such file or directory
+$ cd /tmp
+$ bash <repo>/scripts/validate.sh
 FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json
-find: ‘mods/*/’: No such file or directory
-find: ‘mods/*/’: No such file or directory
-find: ‘mods/*/’: No such file or directory
-find: ‘mods/*/’: No such file or directory
 exit=1
-```
 
-`for dir in mods/*/; do` does not expand when there is no match, so bash iterates
-the literal string `mods/*/`, `basename` yields `*`, and the mod-existence check
-fails for a mod that does not exist.
-
-## Red first
-
-Cases 20 (no `mods/` directory at all) and 21 (`mods/` present but empty) were
-added before the fix, in the existing fixture style, and failed as expected:
-
-```
-$ ./scripts/test-validate.sh   # before the fix
-PASS 1 ... PASS 19
-FAIL 20: expected exit 0 matching /^OK$/, got exit 1: FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json
-FAIL 21: expected exit 0 matching /^OK$/, got exit 1: FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json
------
-19 passed, 2 failed
+$ python3 <repo>/scripts/test-records.py
+Traceback (most recent call last):
+  File "<repo>/scripts/test-records.py", line 51, in <module>
+    with open(f"{MOD}/records/weapons.json") as f:
+FileNotFoundError: [Errno 2] No such file or directory: 'mods/beastforge-weaponry/records/weapons.json'
 exit=1
+
+$ python3 <repo>/scripts/test-lua-settings.py
+Traceback (most recent call last):
+  File "<repo>/scripts/test-lua-settings.py", line 87, in <module>
+    with open(SCRIPT) as fh:
+FileNotFoundError: [Errno 2] No such file or directory: 'mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua'
+exit=1
+
+$ <repo>/scripts/test-validate.sh | tail -2
+21 passed, 0 failed
+exit=0
 ```
 
-## The fix
+`test-validate.sh` is the only one that works from any cwd, because it resolves
+`SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)` and calls `validate.sh` by absolute
+path. So `scripts/test.sh` does the same thing once, at the top: it cd's to the
+repo root and then calls every check with a relative path. `validate.sh` was
+left cwd-dependent on purpose — `test-validate.sh` runs it with cwd inside each
+fixture temp dir and all 21 fixtures depend on that.
 
-One line in `scripts/validate.sh`, nothing else changed:
+## `scripts/test.sh`
 
 ```bash
-# nullglob makes mods/*/ expand to nothing when no mod directory exists, instead of
-# iterating the literal pattern and FAILing on a mod called '*'.
-shopt -s nullglob
+#!/usr/bin/env bash
+# Run every repo check with one command.
+#
+# Order: validate.sh first (it is the AGENTS.md rule-4 gate), then its fixture
+# tests, then the records check and the Beastforge settings-reader test.
+# validate.sh is not cwd-independent by design — test-validate.sh runs it with
+# cwd inside each fixture temp dir — so this script cd's to the repo root and
+# calls everything with relative paths, which makes it work from any cwd.
+# A failing check does not stop the run: every problem shows up in one pass.
+set -u
+
+cd "$(dirname "$0")/.."
+
+checks=0
+green=0
+failed=""
+
+run_check() {
+  script="$1"
+  echo "== $script"
+  "$script"
+  code=$?
+  checks=$((checks + 1))
+  if [ "$code" -eq 0 ]; then
+    green=$((green + 1))
+    echo "GREEN $script"
+  else
+    failed="$failed $script"
+    echo "RED $script (exit $code)"
+  fi
+}
+
+run_check ./scripts/validate.sh
+run_check ./scripts/test-validate.sh
+run_check ./scripts/test-records.py
+run_check ./scripts/test-lua-settings.py
+
+echo "-----"
+echo "$checks checks, $green green"
+if [ "$green" -ne "$checks" ]; then
+  echo "FAILED:$failed"
+  exit 1
+fi
+exit 0
 ```
 
-The settings grammar, the Lua block checker and the records schema check are byte
-identical, and no existing fixture's error message wording changed. In
-`scripts/test-validate.sh` the duplicated `printf` in case 6 (identical line
-written twice to `mods/spacesettings/settings.txt`) was deleted; case 6 still
-passes.
+```
+$ chmod +x scripts/test.sh
+$ ls -l scripts/
+755  test-lua-settings.py
+755  test-records.py
+755  test-validate.sh
+755  test.sh
+755  validate.sh
+```
 
-## Verification (all four repo checks, run on this branch)
+## Verification, run on the merged branch
+
+### 1. From the repo root — 4 checks, 4 green, exit 0
 
 ```
-$ ./scripts/test-validate.sh
+$ ./scripts/test.sh
+== ./scripts/validate.sh
+OK
+GREEN ./scripts/validate.sh
+== ./scripts/test-validate.sh
 PASS 1
 PASS 2
 PASS 3
@@ -82,27 +142,17 @@ PASS 20
 PASS 21
 -----
 21 passed, 0 failed
-exit=0
-
-$ ./scripts/validate.sh
-OK
-exit=0
-
-$ cd /tmp && bash <repo>/scripts/validate.sh
-OK
-exit=0
-
-$ ./scripts/test-records.py
+GREEN ./scripts/test-validate.sh
+== ./scripts/test-records.py
 OK: 8 weapons, 12 benches, 13 settings
-exit=0
-
-$ ./scripts/test-lua-settings.py
+GREEN ./scripts/test-records.py
+== ./scripts/test-lua-settings.py
 PASS key parity: every settings key is reported
 PASS key parity: no reported key is missing from the settings file
 PASS report shows ENABLE_LEVIATHAN=0
 PASS report shows STANDALONE_MODE=1
 PASS report shows clamped DAMAGE_SCALE=2.0
-PASS report shows MIN_SMITHING_SKILL=80
+PASS report shows clamped MIN_SMITHING_SKILL=80
 PASS bad flag warning keeps the value already in config
 PASS UtilityT fallback reports ENABLE_GARRU=0
 PASS UtilityT fallback reports the mod folder path
@@ -118,10 +168,146 @@ PASS non-numeric flag warns and keeps the default
 PASS ENABLE_GARRU=yes still reports the kept value
 -----
 19 passed, 0 failed
+GREEN ./scripts/test-lua-settings.py
+-----
+4 checks, 4 green
 exit=0
 ```
 
+### 2. From `/tmp` — same result, exit 0 (proves the cd handling)
+
+```
+$ cd /tmp
+$ /home/morenoschuenemann/Projects/machinist-workspace/.machinist/runner2/work/run_383ab690fa60e3491a8ed23e/workspace/scripts/test.sh | tail -4
+-----
+19 passed, 0 failed
+GREEN ./scripts/test-lua-settings.py
+-----
+4 checks, 4 green
+exit=0        (captured with ${PIPESTATUS[0]}; the whole output is identical to run 1)
+```
+
+Without the `cd`, `test-records.py` and `test-lua-settings.py` would fail here
+with the `FileNotFoundError`s shown above; they do not.
+
+### 3. It reports failure — copy the repo, break a mod, run it there
+
+```
+$ TMP=$(mktemp -d)                                  # /tmp/tmp.AeEYRh0Kh1
+$ cp -r <repo>/mods <repo>/scripts "$TMP"
+$ mkdir -p "$TMP/mods/broken"
+$ printf '' > "$TMP/mods/broken/broken.mod"
+$ printf 'DAMAGE_SCALE=1.5 # inline comment\n' > "$TMP/mods/broken/settings.txt"
+$ cd "$TMP" && ./scripts/test.sh
+== ./scripts/validate.sh
+FAIL broken: mods/broken/settings.txt has lines that are not KEY=value or # comments
+RED ./scripts/validate.sh (exit 1)
+== ./scripts/test-validate.sh
+PASS 1
+...
+PASS 21
+-----
+21 passed, 0 failed
+GREEN ./scripts/test-validate.sh
+== ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+GREEN ./scripts/test-records.py
+== ./scripts/test-lua-settings.py
+PASS key parity: every settings key is reported
+...
+PASS ENABLE_GARRU=yes still reports the kept value
+-----
+19 passed, 0 failed
+GREEN ./scripts/test-lua-settings.py
+-----
+4 checks, 3 green
+FAILED: ./scripts/validate.sh
+exit=1
+```
+
+The run continued past the failure (all four checks ran), the summary names the
+failing script, and the exit code is 1.
+
+### 4. The four checks still pass individually, unchanged
+
+```
+$ ./scripts/validate.sh
+OK
+exit=0
+
+$ ./scripts/test-validate.sh | tail -2
+21 passed, 0 failed
+exit=0
+
+$ ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+exit=0
+
+$ ./scripts/test-lua-settings.py | tail -2
+19 passed, 0 failed
+exit=0        (lupa 2.9 is installed on this machine)
+```
+
+Also checked the CI assumption that a missing `lupa` does not fail the run, by
+shadowing the import with a module that raises `ImportError`:
+
+```
+$ D=$(mktemp -d); printf 'raise ImportError("no lupa in this environment")\n' > "$D/lupa.py"
+$ PYTHONPATH=$D python3 scripts/test-lua-settings.py
+SKIP: lupa is not installed (pip install lupa)
+exit=0
+```
+
+## `.github/workflows/tests.yml`
+
+```yaml
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # test-lua-settings.py prints SKIP and exits 0 when lupa is missing, so
+      # this install is best-effort: CI still passes if lupa cannot be built.
+      - name: install lupa (optional, for the Lua settings test)
+        run: pip install lupa
+        continue-on-error: true
+
+      - name: run every repo check
+        run: ./scripts/test.sh
+```
+
+The file parses (`python3 -c "import yaml; yaml.safe_load(open('.github/workflows/tests.yml'))"`
+loads a job with the three steps; note YAML 1.1 reads `on:` as the boolean key
+`true`, which is the usual quirk every Actions file has). No build step, no
+dependencies beyond `python3` stdlib and `lupa`.
+
+## Merge resolution
+
+`assumptions.md` and `result.md` were the only conflicted files. The two sides
+disagreed only in report snapshots: the harness side was written before fixtures
+20–21 existed and before the `nullglob` fix, so it quoted "19 passed" and a
+`validate.sh` that fails from `/tmp`. Both intents are kept: the sibling's
+nullglob/empty-`mods/` bullets and its verification section are in
+`assumptions.md`, and this report is updated to the merged state (21 fixtures,
+`validate.sh` OK from `/tmp`). No behaviour from either side was dropped.
+
 ## What still needs a human (AGENTS.md rule 2)
 
-Nothing new: the binary `.mod` files still have to be produced in FCS by a human.
-This change is pure validator plumbing and is fully covered by the fixtures.
+This change adds no mod content, so nothing here produces a binary `.mod`. The
+`beastforge-weaponry.mod` binary still has to be created by a human in the FCS
+(Windows GUI under Proton); there is no headless way to do it, and no Kenshi
+install or KenshiLua was used in this job. The `test-lua-settings.py` result
+above ran the init script in lupa, which is a real Lua 5.x runtime but not the
+game's LuaJIT under KenshiLua, so in-game behaviour is still unverified.
+
+## Not checked
+
+- The workflow was never run in GitHub Actions (no push), so the `pip install
+  lupa` step's real CI behaviour is untested here; only the SKIP path is proven.
+- `scripts/test.sh` is not covered by a fixture test; it is a thin wrapper and is
+  exercised by the four runs above.

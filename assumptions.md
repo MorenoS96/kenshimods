@@ -75,5 +75,21 @@
   is still skipped by the existing name check.
 - An empty `mods/` directory is treated as "no structure violation" (OK, exit 0), per
   the step's requirement, so a CI checkout with no mods passes.
-- result.md from earlier steps on this branch was replaced with this step's report;
-  the previous text is in git history.
+- `result.md` and this file are rewritten by each step; earlier reports stay in git
+  history (commit 62670be and before for the harness report, 08cd012 for the
+  nullglob report). The merge kept both sides' bullets and updated the fixture
+  count to the merged state.
+
+## scripts/test.sh + CI workflow
+
+- `scripts/test.sh` cds to the repo root instead of making `validate.sh`
+  cwd-independent, because `test-validate.sh` runs `validate.sh` with cwd inside
+  each fixture temp dir and all 21 fixtures depend on that behaviour.
+- Checks are executed by their own shebang (`./scripts/validate.sh`), not with
+  `bash`/`python3`, since every script in `scripts/` is already 755.
+- `pip install lupa` in the workflow is `continue-on-error: true`: proved on this
+  machine that `test-lua-settings.py` prints `SKIP: lupa is not installed` and
+  exits 0 when the import fails, so CI must not fail if lupa cannot be built.
+- No fixture test was added for `scripts/test.sh` itself — the step's file list
+  excluded anything new under `scripts/` besides `test.sh`, and its pass and fail
+  paths are demonstrated by the four runs in `result.md`.
