@@ -1,97 +1,125 @@
-# result — init script honours `LOG_FILE=""`, grammar pinned with lupa tests
+# result — `scripts/test.sh` runs every repo check; CI runs it on push/PR
 
-Files touched (only these three, as the step said):
+Files changed (only the two the step named):
 
-- `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
-- `scripts/test-lua-settings.py`
-- `mods/beastforge-weaponry/beastforge-weaponry_settings.txt`
+- `scripts/test.sh` (new, 755 like the other scripts in `scripts/`)
+- `.github/workflows/tests.yml` (new)
 
-## The bug, reproduced before the fix
+Nothing else was touched: `scripts/validate.sh`, `scripts/test-validate.sh`,
+`scripts/test-records.py`, `scripts/test-lua-settings.py`, `mods/**` and the
+docs are unchanged (`git show --stat` for commit 39d7d47 lists only the two
+files above).
 
-Tests were written first and run against the unmodified script
-(`./scripts/test-lua-settings.py`, lupa 2.9): the 5 new cases failed, which
-reproduces the report exactly — a settings line `LOG_FILE=""` creates a file
-literally named `""` and logs the report path for it:
+## What was reproduced before writing anything
 
-```
-FAIL LOG_FILE="" writes no report file: ['mods/beastforge-weaponry/""']
-FAIL LOG_FILE="" logs no startup-report line: [..., '[BeastforgeWeaponry] LOG_FILE=""',
-  '[BeastforgeWeaponry] beastforge-weaponry loaded from mods/beastforge-weaponry/beastforge-weaponry_settings.txt',
-  '[BeastforgeWeaponry] startup report written to mods/beastforge-weaponry/""']
-FAIL LOG_FILE="custom-report.txt" writes mods/beastforge-weaponry/custom-report.txt: ['mods/beastforge-weaponry/"custom-report.txt"']
-FAIL LOG_FILE="custom-report.txt" logs the report path: [..., 'startup report written to mods/beastforge-weaponry/"custom-report.txt"']
-FAIL quoted numeric DAMAGE_SCALE="1.5" is accepted: []
-PASS inline comment warns that the value is not a number
-PASS inline comment keeps the DAMAGE_SCALE default in the report
-PASS non-numeric flag warns and keeps the default
-PASS ENABLE_GARRU=yes still reports the kept value
------
-14 passed, 5 failed
-```
-
-## The fix
-
-One helper in the init script, applied to every parsed value (so
-`LOG_FILE="report.txt"`, `DAMAGE_SCALE="1.5"` and `LOG_FILE=""` all behave as
-the settings header documents):
-
-```lua
--- a value may be quoted: LOG_FILE="" means empty (no report), "report.txt" means report.txt
-local function unquote(s)
-  return s:match('^"(.*)"$') or s
-end
-```
-
-```lua
-local key, raw = trim(line:sub(1, eq - 1)), unquote(trim(line:sub(eq + 1)))
-```
-
-An inline `#` after a value is still not stripped: it stays in the value, fails
-`tonumber`, and the script warns and keeps the default — that is the decided
-grammar, and it is now pinned by tests. The settings header gained one comment
-line stating that grammar. The 13 keys, their values and the clamp ranges in the
-comments are unchanged.
-
-`run()` in `scripts/test-lua-settings.py` now returns a third value, `written`:
-every file the script left in the mod folder, so a test can prove a report was
-(or was not) written at a path the settings file named.
-
-## Verification (all four repo checks, run on this branch)
+The report is correct. Running the checks from `/tmp` (a directory with no
+`mods/` in it) fails three of the four:
 
 ```
-$ ./scripts/validate.sh
-OK
-exit=0
+$ cd /tmp
+$ bash <repo>/scripts/validate.sh
+find: ‘mods/*/’: No such file or directory
+FAIL *: needs a .mod file, scripts/init/*.lua or records/*.json
+find: ‘mods/*/’: No such file or directory
+find: ‘mods/*/’: No such file or directory
+find: ‘mods/*/’: No such file or directory
+exit=1
 
-$ ./scripts/test-lua-settings.py
-PASS key parity: every settings key is reported
-PASS key parity: no reported key is missing from the settings file
-PASS report shows ENABLE_LEVIATHAN=0
-PASS report shows STANDALONE_MODE=1
-PASS report shows clamped DAMAGE_SCALE=2.0
-PASS report shows clamped MIN_SMITHING_SKILL=80
-PASS bad flag warning keeps the value already in config
-PASS UtilityT fallback reports ENABLE_GARRU=0
-PASS UtilityT fallback reports the mod folder path
-PASS missing settings file warns and uses defaults
-PASS LOG_FILE="" writes no report file
-PASS LOG_FILE="" logs no startup-report line
-PASS LOG_FILE="custom-report.txt" writes mods/beastforge-weaponry/custom-report.txt
-PASS LOG_FILE="custom-report.txt" logs the report path
-PASS quoted numeric DAMAGE_SCALE="1.5" is accepted
-PASS inline comment warns that the value is not a number
-PASS inline comment keeps the DAMAGE_SCALE default in the report
-PASS non-numeric flag warns and keeps the default
-PASS ENABLE_GARRU=yes still reports the kept value
------
+$ python3 <repo>/scripts/test-records.py
+Traceback (most recent call last):
+  File "<repo>/scripts/test-records.py", line 51, in <module>
+    with open(f"{MOD}/records/weapons.json") as f:
+FileNotFoundError: [Errno 2] No such file or directory: 'mods/beastforge-weaponry/records/weapons.json'
+exit=1
+
+$ python3 <repo>/scripts/test-lua-settings.py
+Traceback (most recent call last):
+  File "<repo>/scripts/test-lua-settings.py", line 87, in <module>
+    with open(SCRIPT) as fh:
+FileNotFoundError: [Errno 2] No such file or directory: 'mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua'
+exit=1
+
+$ <repo>/scripts/test-validate.sh | tail -2
 19 passed, 0 failed
 exit=0
+```
 
-$ ./scripts/test-records.py
-OK: 8 weapons, 12 benches, 13 settings
-exit=0
+`test-validate.sh` is the only one that works from any cwd, because it resolves
+`SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)` and calls `validate.sh` by absolute
+path. So `scripts/test.sh` does the same thing once, at the top: it cd's to the
+repo root and then calls every check with a relative path. `validate.sh` was
+left cwd-dependent on purpose — `test-validate.sh` runs it with cwd inside each
+fixture temp dir and all 19 fixtures depend on that.
 
-$ ./scripts/test-validate.sh
+## `scripts/test.sh`
+
+```bash
+#!/usr/bin/env bash
+# Run every repo check with one command.
+#
+# Order: validate.sh first (it is the AGENTS.md rule-4 gate), then its fixture
+# tests, then the records check and the Beastforge settings-reader test.
+# validate.sh is not cwd-independent by design — test-validate.sh runs it with
+# cwd inside each fixture temp dir — so this script cd's to the repo root and
+# calls everything with relative paths, which makes it work from any cwd.
+# A failing check does not stop the run: every problem shows up in one pass.
+set -u
+
+cd "$(dirname "$0")/.."
+
+checks=0
+green=0
+failed=""
+
+run_check() {
+  script="$1"
+  echo "== $script"
+  "$script"
+  code=$?
+  checks=$((checks + 1))
+  if [ "$code" -eq 0 ]; then
+    green=$((green + 1))
+    echo "GREEN $script"
+  else
+    failed="$failed $script"
+    echo "RED $script (exit $code)"
+  fi
+}
+
+run_check ./scripts/validate.sh
+run_check ./scripts/test-validate.sh
+run_check ./scripts/test-records.py
+run_check ./scripts/test-lua-settings.py
+
+echo "-----"
+echo "$checks checks, $green green"
+if [ "$green" -ne "$checks" ]; then
+  echo "FAILED:$failed"
+  exit 1
+fi
+exit 0
+```
+
+```
+$ chmod +x scripts/test.sh
+$ ls -l scripts/
+755  test-lua-settings.py
+755  test-records.py
+755  test-validate.sh
+755  test.sh
+755  validate.sh
+```
+
+## Verification, run on this branch
+
+### 1. From the repo root — 4 checks, 4 green, exit 0
+
+```
+$ ./scripts/test.sh
+== ./scripts/validate.sh
+OK
+GREEN ./scripts/validate.sh
+== ./scripts/test-validate.sh
 PASS 1
 PASS 2
 PASS 3
@@ -109,28 +137,169 @@ PASS 14
 PASS 15a + 15b
 PASS 16
 PASS 17
+PASS 18a + 18b
+PASS 19
 -----
-17 passed, 0 failed
+19 passed, 0 failed
+GREEN ./scripts/test-validate.sh
+== ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+GREEN ./scripts/test-records.py
+== ./scripts/test-lua-settings.py
+PASS key parity: every settings key is reported
+PASS key parity: no reported key is missing from the settings file
+PASS report shows ENABLE_LEVIATHAN=0
+PASS report shows STANDALONE_MODE=1
+PASS report shows clamped DAMAGE_SCALE=2.0
+PASS report shows clamped MIN_SMITHING_SKILL=80
+PASS bad flag warning keeps the value already in config
+PASS UtilityT fallback reports ENABLE_GARRU=0
+PASS UtilityT fallback reports the mod folder path
+PASS missing settings file warns and uses defaults
+PASS LOG_FILE="" writes no report file, not even one named ""
+PASS LOG_FILE="" logs no startup-report line
+PASS LOG_FILE="custom-report.txt" writes mods/beastforge-weaponry/custom-report.txt, not a file named "custom-report.txt"
+PASS LOG_FILE="custom-report.txt" logs the report path
+PASS quoted numeric DAMAGE_SCALE="1.5" is parsed as 1.5
+PASS inline comment warns that the value is not a number
+PASS inline comment keeps the DAMAGE_SCALE default in the report
+PASS non-numeric flag warns and keeps the default
+PASS ENABLE_GARRU=yes still reports the kept value
+-----
+19 passed, 0 failed
+GREEN ./scripts/test-lua-settings.py
+-----
+4 checks, 4 green
 exit=0
 ```
 
+### 2. From `/tmp` — same result, exit 0 (proves the cd handling)
+
+```
+$ cd /tmp
+$ /home/morenoschuenemann/Projects/machinist-workspace/.machinist/runner2/work/run_383ab690fa60e3491a8ed23e/workspace/scripts/test.sh | tail -6
+PASS ENABLE_GARRU=yes still reports the kept value
+-----
+19 passed, 0 failed
+GREEN ./scripts/test-lua-settings.py
+-----
+4 checks, 4 green
+exit=0        (captured with ${PIPESTATUS[0]}; the whole output is identical to run 1)
+```
+
+Without the `cd`, the same three checks that failed in "What was reproduced"
+would fail here; they do not.
+
+### 3. It reports failure — copy the repo, break a mod, run it there
+
+```
+$ TMP=$(mktemp -d)                                  # /tmp/tmp.wiOAIR41DX
+$ cp -r <repo>/mods <repo>/scripts "$TMP"
+$ mkdir -p "$TMP/mods/broken"
+$ printf '' > "$TMP/mods/broken/broken.mod"
+$ printf 'DAMAGE_SCALE=1.5 # inline comment\n' > "$TMP/mods/broken/settings.txt"
+$ cd "$TMP" && ./scripts/test.sh
+== ./scripts/validate.sh
+FAIL broken: mods/broken/settings.txt has lines that are not KEY=value or # comments
+RED ./scripts/validate.sh (exit 1)
+== ./scripts/test-validate.sh
+PASS 1
+...
+PASS 19
+-----
+19 passed, 0 failed
+GREEN ./scripts/test-validate.sh
+== ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+GREEN ./scripts/test-records.py
+== ./scripts/test-lua-settings.py
+PASS key parity: every settings key is reported
+...
+PASS ENABLE_GARRU=yes still reports the kept value
+-----
+19 passed, 0 failed
+GREEN ./scripts/test-lua-settings.py
+-----
+4 checks, 3 green
+FAILED: ./scripts/validate.sh
+exit=1
+```
+
+The run continued past the failure (all four checks ran), the summary names the
+failing script, and the exit code is 1. Invoking the same broken copy from
+`/tmp` by absolute path gives the same `RED ./scripts/validate.sh (exit 1)` and
+`exit=1`.
+
+### 4. The four checks still pass individually, unchanged
+
+```
+$ ./scripts/validate.sh
+OK
+exit=0
+
+$ ./scripts/test-validate.sh | tail -2
+19 passed, 0 failed
+exit=0        (19 fixtures, as before)
+
+$ ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+exit=0
+
+$ ./scripts/test-lua-settings.py | tail -2
+19 passed, 0 failed
+exit=0        (lupa 2.9 is installed on this machine)
+```
+
+Also checked the CI assumption that a missing `lupa` does not fail the run, by
+shadowing the import with a module that raises `ImportError`:
+
+```
+$ D=$(mktemp -d); printf 'raise ImportError("no lupa in this environment")\n' > "$D/lupa.py"
+$ PYTHONPATH=$D python3 scripts/test-lua-settings.py
+SKIP: lupa is not installed (pip install lupa)
+exit=0
+```
+
+## `.github/workflows/tests.yml`
+
+```yaml
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # test-lua-settings.py prints SKIP and exits 0 when lupa is missing, so
+      # this install is best-effort: CI still passes if lupa cannot be built.
+      - name: install lupa (optional, for the Lua settings test)
+        run: pip install lupa
+        continue-on-error: true
+
+      - name: run every repo check
+        run: ./scripts/test.sh
+```
+
+The file parses (`python3 -c "import yaml; yaml.safe_load(open('.github/workflows/tests.yml'))"`
+prints a job with the three steps; note YAML 1.1 reads `on:` as the boolean
+key `true`, which is the usual quirk every Actions file has). No build step, no
+dependencies beyond `python3` stdlib and `lupa`.
+
 ## What still needs a human (AGENTS.md rule 2)
 
-There is no Kenshi and no Lua runtime on this machine — the lupa test is a real
-Lua 5.x interpreter but not the game's LuaJIT under KenshiLua. A human must run
-this init script in the in-game Script Editor (Ctrl+Shift+L) on a real install
-to confirm the report file appears in `mods/beastforge-weaponry/` and that
-`KenshiLua.log` / `UtilityT.readFile` behave as assumed, and must build the
-binary `beastforge-weaponry.mod` in the FCS.
+This change adds no mod content, so nothing here produces a binary `.mod`. The
+`beastforge-weaponry.mod` binary still has to be created by a human in the FCS
+(Windows GUI under Proton); there is no headless way to do it, and no Kenshi
+install or KenshiLua was used in this job. The `test-lua-settings.py` result
+above ran the init script in lupa, which is a real Lua 5.x runtime but not the
+game's LuaJIT under KenshiLua, so in-game behaviour is still unverified.
 
-## Choices made here (the step's file list did not include assumptions.md)
+## Not checked
 
-- Quote stripping is applied to every value, not just `LOG_FILE`, which is what
-  the decided grammar says ("stripping the surrounding quotes happens before
-  parsing").
-- The settings header line was added as a `#` comment immediately after the
-  existing header comment block; no key, value or clamp range was touched.
-- `test-validate.sh` was run unchanged; the inline-comment rejection fixtures
-  belong to subtask 2 and are not added here.
-- A single-sided quote (e.g. `LOG_FILE=report"`) is left as-is: it is not a
-  surrounding pair, so `unquote` returns it unchanged.
+- The workflow was never run in GitHub Actions (no push), so the `pip install
+  lupa` step's real CI behaviour is untested here; only the SKIP path is proven.
+- `scripts/test.sh` is not tested by a fixture test; it is a thin wrapper and is
+  exercised by the four runs above.
