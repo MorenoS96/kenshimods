@@ -118,9 +118,11 @@ with open(f"{MOD}/beastforge-weaponry_settings.txt") as f:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        check(re.match(r"^[A-Za-z0-9_]+=.*$", line), f"bad settings line: {line!r}")
+        check(re.match(r"^[A-Za-z0-9_]+\s*=\s*[^#]*$", line), f"bad settings line: {line!r}")
         key, _, value = line.partition("=")
-        settings[key] = value
+        key = key.strip()
+        # the reader strips a surrounding pair of quotes, so must this check
+        settings[key] = re.sub(r'^\s*"([^"]*)"\s*$', r"\1", value)
 
 for animal in ("BONE_DOG", "BEAK_THING", "GARRU", "SKIMMER", "SWAMP_TURTLE", "LEVIATHAN"):
     check(settings.get(f"ENABLE_{animal}") in ("0", "1"), f"ENABLE_{animal} must be 0 or 1")

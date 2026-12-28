@@ -112,13 +112,19 @@ All three touch disjoint files, so they run in parallel; none needs another's ou
 
 ## Status — what landed
 
-One grammar now, in the gate and the reader: a settings line is blank, a whole-line `#`
-comment, or `KEY = value` with no `#` in the value. `validate.sh`'s regex rejects inline
-comments (fixture cases 18a/18b and 19 pin it — re-run here: a file containing only
-`DAMAGE_SCALE=1.5 # doubled` now FAILs the gate, exit 1), subtask 1 makes the reader strip a
-surrounding pair of quotes before parsing so `LOG_FILE=""` writes no report file (before that
-change the run above still creates a file literally named `""`), and the lupa cases pin the
-inline-comment warning and the quoted/empty log behaviour. The docs name the grammar in the
+One grammar now, in the gate, the record test and the reader: a settings line is blank, a
+whole-line `#` comment, or `KEY = value` (spaces around `=` optional, a value may be wrapped in
+`"`), and the value may not contain `#`. `validate.sh`'s regex rejects inline comments
+(fixture cases 18a/18b and 19 pin it — re-run here: a file containing only
+`DAMAGE_SCALE=1.5 # doubled` FAILs the gate, exit 1). Subtask 1 landed in the review-fix step
+after the first docs commit: `unquote` in the init script strips one surrounding pair of `"`
+before parsing, and `test-records.py` strips the same pair and now accepts spaces around `=`,
+so all three checkers agree. Re-run with real input (a throwaway copy of the mod whose settings
+file says `DAMAGE_SCALE = "1.5"` and `LOG_FILE=""`): `validate.sh` OK, `test-records.py` OK, and
+the lupa run reports `DAMAGE_SCALE=1.5` and writes no report file — before the fix that same
+file logged `DAMAGE_SCALE="1.5" is not a number, keeping 1.0` and created a file literally named
+`""`. The lupa cases (10 before this job, 16 now) pin quoted values, `LOG_FILE=""`, the
+inline-comment warning and a bad flag keeping its default. The docs name the grammar in the
 mod README's Tunables section and the mod AGENTS.md deliverable 3, and `./scripts/test-lua-settings.py`
 is now listed in README.md, AGENTS.md and the mod README's Checks block (it prints `SKIP` and
 exits 0 when lupa is absent). Human follow-ups are unchanged: build `beastforge-weaponry.mod` in
@@ -127,7 +133,11 @@ the FCS and replace the placeholder meshes.
 ## Open questions
 
 None. The grammar decision (no inline comments; quoted values allowed; `""` disables logging)
-is grounded in the reader's code, the reference mod and the reproduced runs above.
+is grounded in the reader's code, the reference mod and the reproduced runs above, and is now
+implemented in all three checkers. `test-records.py`'s quote stripping is not pinned by a
+fixture of its own — the shipped settings file contains no quotes — so a settings file using
+quotes is covered by the gate (fixture 19) and the reader (lupa cases) but not by a record-test
+case.
 
 Human-only follow-ups, unchanged by this job: build `beastforge-weaponry.mod` in the FCS and
 replace the placeholder meshes (AGENTS.md rule 2).

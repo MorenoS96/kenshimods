@@ -54,7 +54,14 @@
 - `scripts/test-lua-settings.py` counts as a repo test even though `lupa` is not a declared
   dependency: it prints `SKIP` and exits 0 when `lupa` is absent, so it never blocks a PR.
 - This docs step verified the gate side only (a throwaway settings file containing
-  `DAMAGE_SCALE=1.5 # doubled` now FAILs validate.sh, exit 1). Running the init script in lupa
-  on this branch still logs `LOG_FILE=""` and creates a file named `""`; the quote-stripping in
-  the reader is the sibling subtask's change, so CHANGELOG 0.5 describes the whole 0.5 release,
-  not the state of this branch alone.
+  `DAMAGE_SCALE=1.5 # doubled` now FAILs validate.sh, exit 1).
+- Review fix: the reader did not strip quotes on this branch (a lupa run with `LOG_FILE=""`
+  created a file named `""` and `DAMAGE_SCALE="1.5"` warned "is not a number, keeping 1.0"), so
+  the docs' quoting promise was untrue. Rather than weakening the docs, this step landed the
+  missing `unquote` in `scripts/init/beastforge-weaponry.lua` and the matching strip in
+  `scripts/test-records.py`, and added the lupa cases that pin it. Those files belonged to the
+  sibling subtask, which never landed; the review named landing them here as the fix.
+- `test-records.py`'s settings regex now allows spaces around `=` (`KEY = value`), which the gate
+  and the reader already accepted, so all three checkers read the same grammar.
+- The lupa key-parity check reads the logged report lines instead of the report file, so it still
+  holds when `LOG_FILE=""` turns the report off.

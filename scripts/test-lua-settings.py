@@ -9,6 +9,8 @@ clamping and the startup report only - not game integration.
 Checks pinning the two review findings:
   * the report shows the values the settings file set, not the built-in defaults
   * the UtilityT.readFile fallback reads the mod folder path, not a bare filename
+and the settings grammar: a value may be quoted (LOG_FILE="" disables the report),
+an inline # after a value is not a comment, and a bad flag keeps the default.
 """
 import os
 import re
@@ -64,34 +66,36 @@ def run(lua_source, settings_text=None, utility_text=None):
                     "local h = io.open('%s', 'r') return h and h:read('*a') end }" % alt)
     lua.execute(lua_source)
     lines = str(lua.eval("table.concat(LOG_LINES, '\\n')")).splitlines()
+    # every file the script wrote in the mod folder, whatever LOG_FILE was named
+    written = [n for n in sorted(os.listdir(MOD)) if n != os.path.basename(SETTINGS) and n != "scripts"]
     report = ""
-    log_path = MOD + "/beastforge-weaponry_log.txt"
-    if os.path.exists(log_path):
-        with open(log_path) as fh:
-            report = fh.read()
+    for name in written:
+        with open(os.path.join(MOD, name)) as fh:
+            report += fh.read()
     shutil.rmtree(root)
-    return lines, report
+    return lines, report, written
 
 
 with open(SCRIPT) as fh:
     source = fh.read()
 
 # 1. the shipped settings file: report matches it key for key, no extra keys
-KEY = re.compile(r"^([A-Za-z0-9_]+)=")
+KEY = re.compile(r"([A-Za-z0-9_]+)\s*=")
 settings_keys = set()
 for line in open(SETTINGS):
     match = KEY.match(line.strip())
     if match:
         settings_keys.add(match.group(1))
-lines, report = run(source, settings_text=open(SETTINGS).read())
-reported_keys = {m.group(1) for m in (KEY.match(l) for l in report.splitlines()) if m}
+lines, report, _ = run(source, settings_text=open(SETTINGS).read())
+# the report is also logged to KenshiLua, so parity holds even with LOG_FILE=""
+reported_keys = {m.group(1) for m in (KEY.search(l) for l in lines) if m}
 check("key parity: every settings key is reported", settings_keys <= reported_keys,
       "report lines: " + repr(report.splitlines()))
 check("key parity: no reported key is missing from the settings file", reported_keys <= settings_keys,
       "report lines: " + repr(report.splitlines()))
 
 # 2. user-set values are reported, not the defaults (review finding 1)
-lines, report = run(source, settings_text="""
+lines, report, _ = run(source, settings_text="""
 ENABLE_LEVIATHAN = 0
 STANDALONE_MODE=1
 RESEARCH_REQUIRED = 2
@@ -109,17 +113,34 @@ check("bad flag warning keeps the value already in config",
 
 # 3. io.open blocked: UtilityT.readFile fallback reads the mod folder path
 #    (review finding 2 - an empty cwd means io.open cannot find anything)
-lines, _ = run(source, settings_text=None, utility_text="ENABLE_GARRU=0\nDAMAGE_SCALE=1.5\nLOG_FILE=")
+lines, _, _ = run(source, settings_text=None, utility_text="ENABLE_GARRU=0\nDAMAGE_SCALE=1.5\nLOG_FILE=")
 check("UtilityT fallback reports ENABLE_GARRU=0",
       any("ENABLE_GARRU=0" in line for line in lines), repr(lines))
 check("UtilityT fallback reports the mod folder path",
       any("settings: read " + MOD + "/beastforge-weaponry_settings.txt" in line for line in lines), repr(lines))
 
 # 4. no settings file anywhere: defaults, with a warning
-lines, _ = run(source, settings_text=None)
+lines, _, _ = run(source, settings_text=None)
 check("missing settings file warns and uses defaults",
       any("no settings file at " + MOD + "/beastforge-weaponry_settings.txt, using defaults" in line for line in lines)
       and any("ENABLE_BONE_DOG=1" in line for line in lines), repr(lines))
+
+# 5. the grammar the gate enforces: quotes are stripped, inline # is not a comment
+lines, _, written = run(source, settings_text='LOG_FILE=""\nDAMAGE_SCALE="1.5"\n')
+check('LOG_FILE="" writes no report file', not written, repr(written))
+check('LOG_FILE="" logs no report path',
+      not any("startup report written to" in line for line in lines), repr(lines))
+lines, report, written = run(source, settings_text='LOG_FILE="custom-report.txt"\nDAMAGE_SCALE="1.5"\nENABLE_GARRU=yes\n')
+check('LOG_FILE="custom-report.txt" writes custom-report.txt, not "custom-report.txt"',
+      written == ["custom-report.txt"], repr(written))
+check("quoted DAMAGE_SCALE=\"1.5\" is parsed as 1.5", "DAMAGE_SCALE=1.5" in report.splitlines(),
+      repr(report.splitlines()))
+check("ENABLE_GARRU=yes warns and keeps the default",
+      any("ENABLE_GARRU=yes is not 0 or 1, keeping 1" in line for line in lines), repr(lines))
+lines, report, _ = run(source, settings_text="DAMAGE_SCALE=1.5 # doubled\n")
+check("inline # after a value warns and keeps the default",
+      any("DAMAGE_SCALE=1.5 # doubled is not a number, keeping 1.0" in line for line in lines)
+      and "DAMAGE_SCALE=1.0" in report.splitlines(), repr(lines) + " " + repr(report.splitlines()))
 
 print("-----")
 print("%d passed, %d failed" % (passed, failed))
