@@ -417,8 +417,9 @@ exit=0
 ```
 
 and the gap the fixtures close, reproduced by hand in a throwaway `mods/` tree with cwd inside
-it (`bash <repo>/scripts/validate.sh`, exit 1; the two valid fixtures in the same tree print
-`OK`):
+it (`bash <repo>/scripts/validate.sh`, exit 1 — all eleven fixture dirs in one tree, so
+`validate.sh` prints only these nine FAILs and never `OK`; a tree with just the two valid
+fixtures prints `OK` and exits 0):
 
 ```
 FAIL boolcount: mods/boolcount/records/x.json: weapons[0]: 'scrap_count' must be an integer >= 1

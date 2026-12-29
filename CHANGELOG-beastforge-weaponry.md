@@ -21,9 +21,11 @@
   exit=1
   ```
 
-  The two good fixtures in the same tree — `fullname` (a complete weapon record) and
-  `benchesonly` (`{"benches":[{"name":"Beakthing Bench","string_id":"bfw_bench"}]}`) — print
-  `OK` and exit 0.
+  `validate.sh` reports `OK` only when nothing in the tree failed, so those nine FAILs are
+  the whole verdict for that eleven-mod tree. Re-running it on a tree containing only the
+  two good fixtures — `fullname` (a complete weapon record) and `benchesonly`
+  (`{"benches":[{"name":"Beakthing Bench","string_id":"bfw_bench"}]}`) — prints `OK` and
+  exits 0.
 - **The rules now pinned**, one fixture each: the top level must be an object of arrays
   (25), every array element must be a record object, including an array of strings (26),
   `name` must be non-empty (27a FAILs with `weapons[0]: missing or empty 'name'`, 27b the
@@ -34,9 +36,12 @@
   'cut_mult'` (31). 32a/32b pins both sides of "at least one non-empty array": a
   non-`weapons` array needs only `name` and `string_id` and passes, while `{"weapons":[]}`
   FAILs with `no non-empty array of record objects`.
-- **Ten fixture files, eight new assertions** in `scripts/test-validate.sh`: 27a/27b,
-  29a/29b and 32a/32b each share one `check_two`, as 15a/15b, 18a/18b and 24a/24b do, so
-  the suite goes from 24 to 32 assertions, all green. `scripts/validate.sh` itself is
+- **Eleven fixture files, eight new assertions** in `scripts/test-validate.sh`: cases
+  25–32 create eleven fixture dirs (`25 toparray`, `26 strarray`, `27a emptyname`,
+  `27b fullname`, `28 wsstringid`, `29a zerocount`, `29b boolcount`, `30 noscrap`,
+  `31 strcutmult`, `32a benchesonly`, `32b emptyweapons`), each with its own
+  `records/x.json`, but 27a/27b, 29a/29b and 32a/32b each share one `check_two`, as
+  15a/15b, 18a/18b and 24a/24b do, so the suite goes from 24 to 32 assertions, all green. `scripts/validate.sh` itself is
   unchanged — this step only added tests, per the "generic + shallow" schema decision in
   [docs/plans/beastforge-weaponry-records-and-validator.md](docs/plans/beastforge-weaponry-records-and-validator.md).
 - **Verification, run on this branch**: `./scripts/test-validate.sh` prints `PASS 1` …
