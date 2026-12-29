@@ -386,3 +386,87 @@ still pass.
 - No binary `.mod` is produced by this job: the FCS is a Windows GUI app and there is
   no Lua interpreter on this machine (AGENTS.md rule 2). This step adds no mod content
   at all, only validator fixtures.
+
+## Step: document the records fixtures (cases 25–32) added on this branch
+
+**Chosen step:** subtask 2 of `validate-records-fixtures` — write up the fixture cases 25–32
+that subtask 1 already landed (commit `f2a73ca`). It is the logical next one because
+`docs/plans/validate-lua-long-comments.md` names it as the deferred follow-up: "Records-schema
+fixtures were left out. `validate.sh` also checks `records/*.json` (scrap-count types, empty
+arrays, non-object top level) with no fixtures pinning those rules. That is a separate,
+unrelated gap ... It stays a follow-up." Everything else still outstanding is human-only
+(AGENTS.md rule 2), so this is the only agent-doable item left in that plan.
+
+**Files changed by this step** (docs only; `scripts/**`, `mods/**`, `.github/**` and
+`docs/plans/**` untouched):
+
+- `CHANGELOG-beastforge-weaponry.md` — new `## 0.8` entry at the top
+- `AGENTS.md` — the `test-validate.sh` sentence now names the record rules pinned
+- `assumptions.md` — new "Docs step: recording fixture cases 25–32" section
+- `result.md` — this section
+
+**Verification, run on this branch before writing.** `./scripts/test-validate.sh`:
+
+```
+$ ./scripts/test-validate.sh | tail -3
+PASS 31
+PASS 32a + 32b
+-----
+32 passed, 0 failed
+exit=0
+```
+
+and the gap the fixtures close, reproduced by hand in a throwaway `mods/` tree with cwd inside
+it (`bash <repo>/scripts/validate.sh`, exit 1 — all eleven fixture dirs in one tree, so
+`validate.sh` prints only these nine FAILs and never `OK`; a tree with just the two valid
+fixtures prints `OK` and exits 0):
+
+```
+FAIL boolcount: mods/boolcount/records/x.json: weapons[0]: 'scrap_count' must be an integer >= 1
+FAIL emptyname: mods/emptyname/records/x.json: weapons[0]: missing or empty 'name'
+FAIL emptyweapons: mods/emptyweapons/records/x.json: no non-empty array of record objects
+FAIL noscrap: mods/noscrap/records/x.json: weapons[0]: missing or empty 'scrap'
+FAIL strarray: mods/strarray/records/x.json: notes[0] is not a record object
+FAIL strcutmult: mods/strcutmult/records/x.json: weapons[0]: missing or non-numeric 'cut_mult'
+FAIL toparray: mods/toparray/records/x.json: top level must be an object of record arrays
+FAIL wsstringid: mods/wsstringid/records/x.json: weapons[0]: missing or empty 'string_id'
+FAIL zerocount: mods/zerocount/records/x.json: weapons[0]: 'scrap_count' must be an integer >= 1
+exit=1
+```
+
+**Final gate, re-run after the edits:**
+
+```
+$ ./scripts/test.sh
+== ./scripts/validate.sh
+OK
+GREEN ./scripts/validate.sh
+== ./scripts/test-validate.sh
+PASS 1
+...
+PASS 32a + 32b
+-----
+32 passed, 0 failed
+GREEN ./scripts/test-validate.sh
+== ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+GREEN ./scripts/test-records.py
+== ./scripts/test-lua-settings.py
+...
+19 passed, 0 failed
+GREEN ./scripts/test-lua-settings.py
+-----
+4 checks, 4 green
+exit=0
+```
+
+**No Kenshi, FCS or Lua runtime was used by this job.** It changed four markdown files; the
+only code executed is bash and python3 running the repo's own checks, plus `lupa` inside
+`test-lua-settings.py` (a Lua 5.x runtime, not the game's LuaJIT under KenshiLua).
+
+## Human-only follow-ups, unchanged
+
+- Build `beastforge-weaponry.mod` in the FCS (AGENTS.md rule 2 — the FCS is a Windows GUI app
+  under Proton and cannot be driven headlessly).
+- Replace the vanilla placeholder meshes in `records/weapons.json` and `records/benches.json`
+  with real Beastforge art.
