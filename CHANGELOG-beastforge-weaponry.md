@@ -1,5 +1,30 @@
 # Changelog — Beastforge Weaponry
 
+## 0.7 — validate.sh understands Lua long comments and long strings (2026-12-28)
+
+- **The false FAIL**: a valid mod script using Lua's level-N long forms was rejected by the
+  gate. Reproduced on this machine in a throwaway `mods/` tree —
+  `--[==[ line one\nline two with an end\n]==]\nif a then print(1) end\n` reported
+  `FAIL ... block keywords unbalanced (opens=1 ends=2)` and exited 1, because the tokeniser
+  only knew the level-0 forms (`--[[ ... ]]`, `[[ ... ]]`) and counted the `end` inside the
+  comment as a block keyword. A level-1 long string, `local s = [=[ an end here ]=]`, failed
+  the same way (`opens=0 ends=1`).
+- **The fix is one regex, not a lexer**: the two level-0 alternatives in `validate.sh`'s `SKIP`
+  pattern now capture the level (`--\[(=*)\[.*?\]\1\]` and `\[(=*)\[.*?\]\2\]`) and match their
+  own closing bracket by backreference — the long-string alternative has to use `\2`, since
+  the comment's level is group 1. The alternative order is unchanged, so a `--` inside a
+  string is still not a line comment. The `shortcut:` comment above the loop now names only the
+  remaining limit: an unterminated quote still swallows the rest of the file, and the upgrade
+  path is still a real Lua lexer.
+- **Four new fixture files, three new assertions** in `scripts/test-validate.sh`: 22 (level-1
+  long comment containing `end` → OK), 23 (level-1 long string containing `end` → OK), and the
+  24a/24b guard pair — 24a is a long comment beside a genuinely unterminated `if` and still
+  FAILs with `opens=1 ends=0`, 24b is the same file with the `end` restored and passes. 24a and
+  24b share one `check_two`, so the suite goes from 21 to 24 assertions, all green.
+- See [docs/plans/validate-lua-long-comments.md](docs/plans/validate-lua-long-comments.md).
+- **Still TODO, by a human** (unchanged from 0.6): the `beastforge-weaponry.mod` binary
+  in the FCS, and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.6 — one test command, wired into CI (2026-12-28)
 
 - **`scripts/test.sh`** is the single gate: it cds to the repo root, runs

@@ -29,15 +29,15 @@ for dir in mods/*/; do
   # pass, in the order a Lua lexer reads, so a -- inside a string is not a line comment
   # and a `do` in a multi-line for header still belongs to that for (a stack pairs each
   # do with the innermost open for/while rather than a single flag).
-  # shortcut: regex stripping still miscounts a file with an unbalanced quote (the open
-  # quote swallows the rest of the file) and does not know --[==[ ... ]==] comments - the
-  # upgrade path is a real Lua lexer (e.g. lupa or a tokenising parser) instead of regex.
+  # shortcut: regex stripping still miscounts a file with an unterminated quote (the open
+  # quote swallows the rest of the file) - the upgrade path is a real Lua lexer (e.g. lupa
+  # or a tokenising parser) instead of regex.
   while IFS= read -r lua; do
     err=$(python3 - "$lua" <<'PY'
 import re, sys
 
 src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-SKIP = re.compile(r"--\[\[.*?\]\]|--[^\n]*|\[\[.*?\]\]|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", re.S)
+SKIP = re.compile(r"--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", re.S)
 code, pos = [], 0
 for m in SKIP.finditer(src):
     code.append(src[pos:m.start()])
