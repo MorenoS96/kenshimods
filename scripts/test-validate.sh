@@ -4,7 +4,11 @@
 # Builds a tiny temp repo (mods/<name>/...) per case, runs validate.sh with cwd
 # set to that repo, and asserts the FAIL/OK lines and the exit code.
 #
-# All cases pass and pin validate.sh's behaviour: records/*.json validation,
+# All cases pass and pin validate.sh's behaviour: records/*.json validation
+# (top level must be an object of arrays, every array element a record object,
+# name/string_id non-empty, weapons needing scrap/bench/skill strings, an
+# integer scrap_count >= 1 and numeric cut_mult/blunt_mult/reach/weight_kg/value,
+# at least one non-empty record array),
 # KEY = value settings where a value may not contain '#' (no inline comments),
 # whole-line # comments and blank lines, elseif-aware Lua block counting, level-N Lua long comments/long strings,
 # settings files nested in subdirectories.
@@ -242,6 +246,70 @@ printf '' > "$TMP/24b/mods/unbalancednexttolongcommentfixed/unbalancednexttolong
 mkdir -p "$TMP/24b/mods/unbalancednexttolongcommentfixed/scripts/init"
 printf -- '--[==[ an end inside ]==]\nif a then\nend\n' > "$TMP/24b/mods/unbalancednexttolongcommentfixed/scripts/init/x.lua"
 check_two 24a 1 '^FAIL unbalancednexttolongcomment: mods/unbalancednexttolongcomment/scripts/init/x\.lua block keywords unbalanced \(opens=1 ends=0\)$' 24b 0 '^OK$'
+
+# 25. a records file whose top level is an array instead of an object of arrays -> FAIL
+fixture 25 toparray
+mkdir -p "$TMP/25/mods/toparray/records"
+printf '[{"name":"x","string_id":"y"}]' > "$TMP/25/mods/toparray/records/x.json"
+run_validate 25
+check 25 1 '^FAIL toparray:.*top level must be an object of record arrays$'
+
+# 26. an array element that is a string, not a record object -> FAIL
+fixture 26 strarray
+mkdir -p "$TMP/26/mods/strarray/records"
+printf '{"notes":["a","b"]}' > "$TMP/26/mods/strarray/records/x.json"
+run_validate 26
+check 26 1 '^FAIL strarray:.*notes\[0\] is not a record object$'
+
+# 27a/27b. a weapon record with an empty "name" FAILs; the same record with a name is OK
+fixture 27a emptyname
+mkdir -p "$TMP/27a/mods/emptyname/records"
+printf '{"weapons":[{"name":"","string_id":"bfw_bone_club","scrap":"Bonedog Scraps","scrap_count":2,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":0.15,"blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/27a/mods/emptyname/records/x.json"
+fixture 27b fullname
+mkdir -p "$TMP/27b/mods/fullname/records"
+printf '{"weapons":[{"name":"Bone Club","string_id":"bfw_bone_club","scrap":"Bonedog Scraps","scrap_count":2,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":0.15,"blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/27b/mods/fullname/records/x.json"
+check_two 27a 1 '^FAIL emptyname:.*weapons\[0\]: missing or empty '\''name'\''$' 27b 0 '^OK$'
+
+# 28. a whitespace-only string_id counts as empty -> FAIL
+fixture 28 wsstringid
+mkdir -p "$TMP/28/mods/wsstringid/records"
+printf '{"weapons":[{"name":"Bone Club","string_id":"   ","scrap":"Bonedog Scraps","scrap_count":2,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":0.15,"blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/28/mods/wsstringid/records/x.json"
+run_validate 28
+check 28 1 '^FAIL wsstringid:.*weapons\[0\]: missing or empty '\''string_id'\''$'
+
+# 29a/29b. scrap_count must be an integer >= 1: 0 FAILs, and JSON true is not an integer
+# even though Python's isinstance(True, int) is True, so the validator rejects bools
+fixture 29a zerocount
+mkdir -p "$TMP/29a/mods/zerocount/records"
+printf '{"weapons":[{"name":"Bone Club","string_id":"bfw_bone_club","scrap":"Bonedog Scraps","scrap_count":0,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":0.15,"blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/29a/mods/zerocount/records/x.json"
+fixture 29b boolcount
+mkdir -p "$TMP/29b/mods/boolcount/records"
+printf '{"weapons":[{"name":"Bone Club","string_id":"bfw_bone_club","scrap":"Bonedog Scraps","scrap_count":true,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":0.15,"blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/29b/mods/boolcount/records/x.json"
+check_two 29a 1 '^FAIL zerocount:.*weapons\[0\]: '\''scrap_count'\'' must be an integer >= 1$' 29b 1 '^FAIL boolcount:.*weapons\[0\]: '\''scrap_count'\'' must be an integer >= 1$'
+
+# 30. a weapon record missing the craft-cost field scrap -> FAIL
+fixture 30 noscrap
+mkdir -p "$TMP/30/mods/noscrap/records"
+printf '{"weapons":[{"name":"Bone Club","string_id":"bfw_bone_club","scrap_count":2,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":0.15,"blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/30/mods/noscrap/records/x.json"
+run_validate 30
+check 30 1 '^FAIL noscrap:.*weapons\[0\]: missing or empty '\''scrap'\''$'
+
+# 31. a damage stat given as a string is not a number -> FAIL
+fixture 31 strcutmult
+mkdir -p "$TMP/31/mods/strcutmult/records"
+printf '{"weapons":[{"name":"Bone Club","string_id":"bfw_bone_club","scrap":"Bonedog Scraps","scrap_count":2,"bench":"Beakthing Armour Crafting Bench","skill":"weapon smithing","class":"club","cut_mult":"0.1","blunt_mult":0.85,"reach":20,"weight_kg":16,"value":120}]}' > "$TMP/31/mods/strcutmult/records/x.json"
+run_validate 31
+check 31 1 '^FAIL strcutmult:.*weapons\[0\]: missing or non-numeric '\''cut_mult'\''$'
+
+# 32a/32b. a non-weapons record array only needs name and string_id and is OK, while a
+# records file whose only array is empty has nothing to validate -> FAIL
+fixture 32a benchesonly
+mkdir -p "$TMP/32a/mods/benchesonly/records"
+printf '{"benches":[{"name":"Beakthing Bench","string_id":"bfw_bench"}]}' > "$TMP/32a/mods/benchesonly/records/x.json"
+fixture 32b emptyweapons
+mkdir -p "$TMP/32b/mods/emptyweapons/records"
+printf '{"weapons":[]}' > "$TMP/32b/mods/emptyweapons/records/x.json"
+check_two 32a 0 '^OK$' 32b 1 '^FAIL emptyweapons:.*no non-empty array of record objects$'
 
 echo "-----"
 echo "$pass passed, $fail failed"
