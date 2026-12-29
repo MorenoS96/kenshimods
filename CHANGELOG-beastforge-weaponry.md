@@ -41,8 +41,9 @@
   `27b fullname`, `28 wsstringid`, `29a zerocount`, `29b boolcount`, `30 noscrap`,
   `31 strcutmult`, `32a benchesonly`, `32b emptyweapons`), each with its own
   `records/x.json`, but 27a/27b, 29a/29b and 32a/32b each share one `check_two`, as
-  15a/15b, 18a/18b and 24a/24b do, so the suite goes from 24 to 32 assertions, all green. `scripts/validate.sh` itself is
-  unchanged — this step only added tests, per the "generic + shallow" schema decision in
+  15a/15b, 18a/18b and 24a/24b do, so the suite goes from 24 to 32 assertions, all green.
+  `scripts/validate.sh` itself is unchanged — this step only added tests, per the "generic +
+  shallow" schema decision in
   [docs/plans/beastforge-weaponry-records-and-validator.md](docs/plans/beastforge-weaponry-records-and-validator.md).
 - **Verification, run on this branch**: `./scripts/test-validate.sh` prints `PASS 1` …
   `PASS 32a + 32b` then `32 passed, 0 failed` (exit 0), and `./scripts/test.sh` prints
