@@ -128,3 +128,24 @@
 - This step touched only the three `.md` files; `./scripts/test.sh` was re-run afterwards and
   printed `4 checks, 4 green` with exit 0 (lupa 2.9 installed, so `test-lua-settings.py`
   ran 19 cases instead of printing `SKIP`).
+
+## Docs step: recording fixture cases 25–32 for the records rules
+
+- Fixtures only, `scripts/validate.sh` untouched: record validation stays "generic + shallow"
+  per decision 4 of `docs/plans/beastforge-weaponry-records-and-validator.md`; duplicate
+  `string_id` detection and bench `cost`/`research` checks were considered and left out as
+  features nobody asked for.
+- Ten fixture files, counted as eight assertions: 27a/27b, 29a/29b and 32a/32b each share one
+  `check_two`, following 15a/15b, 18a/18b and 24a/24b, so the suite reads `32 passed, 0 failed`
+  rather than 34.
+- `check`'s third argument is an extended regex for `grep -qE`, so the brackets in
+  `weapons\[0\]:` and `notes\[0\]` must be escaped; verified by piping a validator line
+  through `grep -qE 'weapons\[0\]: missing or empty .name.$'` (matches) and the unescaped
+  form (does not match).
+- A top-level array of strings (`{"notes":["a","b"]}`) stays a violation, not a tolerated
+  extra field: fixture 26 pins the existing `notes[0] is not a record object` FAIL, so any
+  future loosening is a deliberate change.
+- Each new fixture carries only a `records/*.json` (no `.mod`, no Lua, no settings), so the
+  verdict can only come from the records rule.
+- `scripts/test.sh` still has no test of its own; it remains the named follow-up in
+  `docs/plans/repo-test-harness.md` rather than being bundled into this step.

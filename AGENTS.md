@@ -74,8 +74,12 @@ or `KEY = value` lines with no `#` in the value; every non-empty Lua file has
 balanced `end`/`then`/`do` blocks.
 
 `test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
-with cwd there, and prints `PASS`/`FAIL` per case. All cases pass and pin the
-validator's behaviour (records validation, `KEY = value` settings with `#`
-comments and blank lines, elseif-aware Lua counting, nested settings files).
+with cwd there, and prints `PASS`/`FAIL` per case. All 32 cases pass and pin the
+validator's behaviour (records validation — the top level must be an object, at least
+one array must be non-empty, every element an object with non-empty `name` and
+`string_id`, and a `weapons` array additionally needs `scrap`/`bench`/`skill`, an integer
+`scrap_count >= 1` and numeric `cut_mult`/`blunt_mult`/`reach`/`weight_kg`/value —
+`KEY = value` settings with `#` comments and blank lines, elseif-aware Lua counting,
+nested settings files).
 `test-lua-settings.py` runs the Beastforge init script in `lupa` (parsing, clamping,
 the startup report) and prints `SKIP`, exiting 0, when `lupa` is not installed.

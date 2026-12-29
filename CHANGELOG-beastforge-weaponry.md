@@ -1,5 +1,53 @@
 # Changelog — Beastforge Weaponry
 
+## 0.8 — validate.sh's records rules are pinned by fixtures 25–32 (2026-12-29)
+
+- **The gap**: `scripts/validate.sh` already checks every `mods/<name>/records/*.json`, but
+  only fixtures 2, 3 and 4 ever touched a records file, and none of them pinned the
+  numeric or structural rules — so a future edit to the validator could quietly loosen
+  them and nothing would notice. Reproduced on this machine in a throwaway `mods/` tree
+  (cwd inside it, `bash <repo>/scripts/validate.sh`), exit 1:
+
+  ```
+  FAIL boolcount: mods/boolcount/records/x.json: weapons[0]: 'scrap_count' must be an integer >= 1
+  FAIL emptyname: mods/emptyname/records/x.json: weapons[0]: missing or empty 'name'
+  FAIL emptyweapons: mods/emptyweapons/records/x.json: no non-empty array of record objects
+  FAIL noscrap: mods/noscrap/records/x.json: weapons[0]: missing or empty 'scrap'
+  FAIL strarray: mods/strarray/records/x.json: notes[0] is not a record object
+  FAIL strcutmult: mods/strcutmult/records/x.json: weapons[0]: missing or non-numeric 'cut_mult'
+  FAIL toparray: mods/toparray/records/x.json: top level must be an object of record arrays
+  FAIL wsstringid: mods/wsstringid/records/x.json: weapons[0]: missing or empty 'string_id'
+  FAIL zerocount: mods/zerocount/records/x.json: weapons[0]: 'scrap_count' must be an integer >= 1
+  exit=1
+  ```
+
+  The two good fixtures in the same tree — `fullname` (a complete weapon record) and
+  `benchesonly` (`{"benches":[{"name":"Beakthing Bench","string_id":"bfw_bench"}]}`) — print
+  `OK` and exit 0.
+- **The rules now pinned**, one fixture each: the top level must be an object of arrays
+  (25), every array element must be a record object, including an array of strings (26),
+  `name` must be non-empty (27a FAILs with `weapons[0]: missing or empty 'name'`, 27b the
+  same record with a name is OK), `string_id` must be non-empty and whitespace-only counts
+  as empty (28), `scrap_count` must be an integer `>= 1` — `0` FAILs and JSON `true` FAILs
+  with the same message (29a/29b), a weapon must name its `scrap` (30), and a damage stat
+  given as a string is not a number: `"cut_mult":"0.1"` FAILs with `missing or non-numeric
+  'cut_mult'` (31). 32a/32b pins both sides of "at least one non-empty array": a
+  non-`weapons` array needs only `name` and `string_id` and passes, while `{"weapons":[]}`
+  FAILs with `no non-empty array of record objects`.
+- **Ten fixture files, eight new assertions** in `scripts/test-validate.sh`: 27a/27b,
+  29a/29b and 32a/32b each share one `check_two`, as 15a/15b, 18a/18b and 24a/24b do, so
+  the suite goes from 24 to 32 assertions, all green. `scripts/validate.sh` itself is
+  unchanged — this step only added tests, per the "generic + shallow" schema decision in
+  [docs/plans/beastforge-weaponry-records-and-validator.md](docs/plans/beastforge-weaponry-records-and-validator.md).
+- **Verification, run on this branch**: `./scripts/test-validate.sh` prints `PASS 1` …
+  `PASS 32a + 32b` then `32 passed, 0 failed` (exit 0), and `./scripts/test.sh` prints
+  `4 checks, 4 green` (exit 0) with `validate.sh` OK, `test-records.py` reporting
+  `OK: 8 weapons, 12 benches, 13 settings` and `test-lua-settings.py` reporting
+  `19 passed, 0 failed` in `lupa`.
+- See [docs/plans/validate-records-fixtures.md](docs/plans/validate-records-fixtures.md).
+- **Still TODO, by a human** (unchanged from 0.7): the `beastforge-weaponry.mod` binary
+  in the FCS, and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.7 — validate.sh understands Lua long comments and long strings (2026-12-28)
 
 - **The false FAIL**: a valid mod script using Lua's level-N long forms was rejected by the
