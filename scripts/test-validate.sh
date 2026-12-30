@@ -12,6 +12,7 @@
 # KEY = value settings where a value may not contain '#' (no inline comments),
 # whole-line # comments and blank lines, elseif-aware Lua block counting, level-N Lua long comments/long strings,
 # settings files nested in subdirectories,
+# unfinished Lua string and long-comment literals (cases 37-39),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
 # scripts/ appears in its run_check lines.
@@ -346,6 +347,29 @@ if [ "${KENSHIMOD_NO_SELFTEST:-0}" != "1" ]; then
   if [ -z "$missing" ]; then echo "PASS 36"; pass=$((pass + 1))
   else echo "FAIL 36: test.sh never runs:$missing"; fail=$((fail + 1)); fi
 fi
+
+# 37. an unterminated string literal is a syntax error, not a keyword imbalance
+fixture 37 unterminatedstring
+mkdir -p "$TMP/37/mods/unterminatedstring/scripts/init"
+printf 'local s = "an end here\n' > "$TMP/37/mods/unterminatedstring/scripts/init/x.lua"
+run_validate 37
+check 37 1 '^FAIL unterminatedstring: mods/unterminatedstring/scripts/init/x\.lua unfinished string literal at line 1$'
+
+# 38a/38b. an unclosed --[[ long comment FAILs; the same text with the closing ]] is OK (false-positive guard)
+fixture 38a unclosedlongcomment
+mkdir -p "$TMP/38a/mods/unclosedlongcomment/scripts/init"
+printf -- '--[[ never closed, and an end here\n' > "$TMP/38a/mods/unclosedlongcomment/scripts/init/x.lua"
+fixture 38b closedlongcomment
+mkdir -p "$TMP/38b/mods/closedlongcomment/scripts/init"
+printf -- '--[[ never closed, and an end here ]]\n' > "$TMP/38b/mods/closedlongcomment/scripts/init/x.lua"
+check_two 38a 1 '^FAIL unclosedlongcomment: mods/unclosedlongcomment/scripts/init/x\.lua unfinished long comment at line 1$' 38b 0 '^OK$'
+
+# 39. an unterminated [=[ long string
+fixture 39 unterminatedlongstring
+mkdir -p "$TMP/39/mods/unterminatedlongstring/scripts/init"
+printf 'local s = [=[ open\nprint(1)\n' > "$TMP/39/mods/unterminatedlongstring/scripts/init/x.lua"
+run_validate 39
+check 39 1 '^FAIL unterminatedlongstring: mods/unterminatedlongstring/scripts/init/x\.lua unfinished long string at line 1$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

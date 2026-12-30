@@ -29,21 +29,74 @@ for dir in mods/*/; do
   # pass, in the order a Lua lexer reads, so a -- inside a string is not a line comment
   # and a `do` in a multi-line for header still belongs to that for (a stack pairs each
   # do with the innermost open for/while rather than a single flag).
-  # shortcut: regex stripping still miscounts a file with an unterminated quote (the open
-  # quote swallows the rest of the file) - the upgrade path is a real Lua lexer (e.g. lupa
-  # or a tokenising parser) instead of regex.
+  # shortcut: the scanner only proves literals are closed and block keywords / repeat-until
+  # balance - it does not check Lua syntax inside the code (no keyword, table or goto
+  # validation); the upgrade path is compiling every file with lupa in scripts/test-lua-settings.py
+  # or running `luac -p`.
   while IFS= read -r lua; do
     err=$(python3 - "$lua" <<'PY'
 import re, sys
 
 src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-SKIP = re.compile(r"--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", re.S)
-code, pos = [], 0
-for m in SKIP.finditer(src):
-    code.append(src[pos:m.start()])
-    pos = m.end()
-code.append(src[pos:])
-code = "".join(code)
+
+def strip_literals(src):
+    """One left-to-right pass in Lua's order. Return (code, error) - error wins, code unused."""
+    code, i, n = [], 0, len(src)
+    line = lambda p: src.count("\n", 0, p) + 1
+    while i < n:
+        c = src[i]
+        if c == "-" and src[i:i + 2] == "--":
+            if src[i + 2:i + 3] == "[":                      # possible --[==[ long comment
+                j = i + 3
+                level = 0
+                while j < n and src[j] == "=":
+                    level += 1; j += 1
+                if src[j:j + 1] == "[":
+                    close = "]" + "=" * level + "]"
+                    end = src.find(close, j + 1)
+                    if end == -1:
+                        return "", "unfinished long comment at line %d" % line(i)
+                    i = end + len(close)
+                    continue
+            i += 2                                            # line comment: to the newline
+            while i < n and src[i] != "\n":
+                i += 1
+            continue
+        if c in "\"'":
+            j = i + 1
+            while j < n:
+                if src[j] == "\\":                           # \" and \-newline are escapes
+                    j += 2
+                    continue
+                if src[j] == c:
+                    break
+                if src[j] == "\n":                          # Lua 5.1 rejects raw newlines here
+                    return "", "unfinished string literal at line %d" % line(i)
+                j += 1
+            if j >= n:
+                return "", "unfinished string literal at line %d" % line(i)
+            i = j + 1
+            continue
+        if c == "[" and src[i + 1:i + 2] == "=":             # possible [=[ long string
+            j = i + 1
+            level = 0
+            while j < n and src[j] == "=":
+                level += 1; j += 1
+            if src[j:j + 1] == "[":
+                close = "]" + "=" * level + "]"
+                end = src.find(close, j + 1)
+                if end == -1:
+                    return "", "unfinished long string at line %d" % line(i)
+                i = end + len(close)
+                continue
+        code.append(c)                                      # bare '[' and everything else is code
+        i += 1
+    return "".join(code), None
+
+code, err = strip_literals(src)
+if err:
+    print(err)
+    sys.exit(0)
 
 stack = []   # open blocks; a for/while is marked once its do has been seen
 opens = ends = 0
