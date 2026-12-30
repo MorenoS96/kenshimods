@@ -68,17 +68,17 @@ are stripped, and a genuinely missing `end` next to them still FAILs (cases 22, 
 
 ```
 ./scripts/validate.sh          -> OK                                       exit 0
-./scripts/test-validate.sh     -> 41 passed, 0 failed                      exit 0
+./scripts/test-validate.sh     -> 42 passed, 0 failed                      exit 0
 ./scripts/test-records.py      -> OK: 8 weapons, 12 benches, 13 settings   exit 0
 ./scripts/test-lua-settings.py -> 19 passed, 0 failed (lupa 2.9)           exit 0
 ./scripts/test.sh              -> 4 checks, 4 green                        exit 0
 ```
 
-`test-validate.sh` prints `PASS 1` … `PASS 40a + 40b`: 40 case numbers, 41 assertions — case 34 is
-two separate `check` calls and prints two lines (`PASS 34a`, `PASS 34b`), while the 38a/38b and
-40a/40b pairs each print one `check_two` line, up from 36/37. With the recursion guard
+`test-validate.sh` prints `PASS 1` … `PASS 41a + 41b`: 41 case numbers, 42 assertions — case 34 is
+two separate `check` calls and prints two lines (`PASS 34a`, `PASS 34b`), while the 38a/38b, 40a/40b
+and 41a/41b pairs each print one `check_two` line, up from 36/37. With the recursion guard
 `KENSHIMOD_NO_SELFTEST=1` — the same guard case 33 uses for nested `test.sh` runs — the suite
-prints `36 passed, 0 failed`. `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
+prints `37 passed, 0 failed`. `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
 (143 lines) stays `OK` under the scanner, so the gate does not reject the only real mod.
 
 ## Decisions
@@ -94,7 +94,8 @@ prints `36 passed, 0 failed`. `mods/beastforge-weaponry/scripts/init/beastforge-
   `unfinished long comment at line N`, `unfinished long string at line N`, emitted through the
   existing `FAIL <mod>: <file> <error>` format.
 - **A raw newline ends a short string.** Lua 5.1 / KenshiLua rejects literal newlines inside
-  `"..."` (lupa: `unfinished string near '"a'`), so the scanner stops at the newline. This
+  `"..."` (lupa: `unfinished string near '"a'`), so the scanner stops at the newline; cases
+  41a/41b pin both sides of this rule (raw newline FAILs, `\` + newline escape passes). This
   corrects the older note in `docs/plans/validate-lua-long-comments.md` ("Lua allows literal
   newlines inside `"..."`") — that belief is why the old greedy regex silently swallowed an
   unterminated quote instead of failing.

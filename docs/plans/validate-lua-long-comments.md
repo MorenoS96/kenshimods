@@ -65,10 +65,13 @@ and the whole gate is green:
   is capture group 1, so `[=[ ... ]=]` — its own level — is group 2. With `\1` the alternative
   matches nothing and the false FAIL survives; checked by running the fixtures red before
   the fix and green after.
-- **The unterminated-quote limit stays a shortcut.** Lua allows literal newlines inside
-  `"..."`, so the greedy match behaves like a lexer for well-formed input; an unterminated
-  quote is a syntax error the game's Lua would reject too, and catching it needs a lexer,
-  not a longer regex. The `shortcut:` comment now names only this remaining gap.
+- **The unterminated-quote limit stays a shortcut.** Correction (0.10): the claim here that
+  "Lua allows literal newlines inside `"..."`" is wrong — Lua 5.1 and KenshiLua reject raw
+  newlines inside a short string, and `validate.sh` now flags them; see
+  [docs/plans/validate-lua-literals.md](validate-lua-literals.md), the superseding record.
+  For well-formed input the greedy match behaves like a lexer; an unterminated quote is a
+  syntax error the game's Lua would reject too, and catching it needs a lexer, not a longer
+  regex. The `shortcut:` comment now names only this remaining gap.
 - **Four fixture files, three assertions.** 22 covers the long comment, 23 the long string,
   and 24a/24b are the guard pair (a long comment beside a genuinely missing `end` still
   FAILs, and the same file with the `end` restored passes), mirroring the 15a/18a style.

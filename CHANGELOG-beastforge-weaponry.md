@@ -34,7 +34,7 @@ Repo-wide harness changes are recorded here because this is the repo's only chan
   [docs/plans/validate-lua-long-comments.md](docs/plans/validate-lua-long-comments.md) that "Lua
   allows literal newlines inside `"..."`", which was the reason the old regex tolerated an
   unterminated quote.
-- **What was pinned** — cases 37, 38a/38b, 39 and 40a/40b in `scripts/test-validate.sh`, all added
+- **What was pinned** — cases 37, 38a/38b, 39, 40a/40b and 41a/41b in `scripts/test-validate.sh`, all added
   in the same commit(s) as the scanner so the gate never goes red:
   - 37: an unterminated short string FAILs with `unfinished string literal at line 1`.
   - 38a/38b (one `check_two`): an unclosed `--[[` FAILs, and the same text with the closing `]]` is OK — the false-positive guard.
@@ -42,17 +42,20 @@ Repo-wide harness changes are recorded here because this is the repo's only chan
   - 40a/40b (one `check_two`): a level-0 `[[ … ]]` long string containing `end` is stripped like a
     level-1 one (OK), and the same file with the `]]` removed FAILs as an unfinished long string
     rather than a keyword imbalance.
+  - 41a/41b (one `check_two`): a raw newline inside `"..."` FAILs as `unfinished string literal at
+    line 1` (lupa agrees: `unfinished string near '"a'`), and the same string with the newline
+    escaped as `\` + newline is OK — both halves of the scanner's short-string branch.
   - The `shortcut:` comment above the Lua loop now names the limit that actually remains: the
     scanner only proves literals are closed and block keywords / repeat-until balance — it does not
     check Lua syntax inside the code; the upgrade path is compiling every file with `lupa` in
     `scripts/test-lua-settings.py` or running `luac -p`.
 - **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0; `./scripts/test-validate.sh`
-  → `41 passed, 0 failed`, exit 0 — 40 case numbers, 41 assertions: case 34 is two separate `check`
-  calls and prints two lines (`PASS 34a`, `PASS 34b`), while the 38a/38b and 40a/40b pairs each print
-  one `check_two` line, as 15a/15b, 18a/18b, 24a/24b, 27a/27b, 29a/29b and 32a/32b already do.
-  Up from 36/37.
+  → `42 passed, 0 failed`, exit 0 — 41 case numbers, 42 assertions: case 34 is two separate `check`
+  calls and prints two lines (`PASS 34a`, `PASS 34b`), while the 38a/38b, 40a/40b and 41a/41b pairs
+  each print one `check_two` line, as 15a/15b, 18a/18b, 24a/24b, 27a/27b, 29a/29b and 32a/32b
+  already do. Up from 36/37.
   Inner runs of `test-validate.sh` (guard `KENSHIMOD_NO_SELFTEST=1`, cases 33–36 skipped) print
-  `36 passed, 0 failed`. `./scripts/validate.sh` on the real repo prints `OK`, exit 0: the 143-line
+  `37 passed, 0 failed`. `./scripts/validate.sh` on the real repo prints `OK`, exit 0: the 143-line
   `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua` stays clean under the scanner.
 - See [docs/plans/validate-lua-literals.md](docs/plans/validate-lua-literals.md).
 - **Still TODO, by a human** (unchanged from 0.9): the `beastforge-weaponry.mod` binary in the FCS,

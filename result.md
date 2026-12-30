@@ -1,4 +1,4 @@
-# result — `scripts/validate.sh` now catches unfinished Lua literals (fixtures 37–39)
+# result — `scripts/validate.sh` now catches unfinished Lua literals (fixtures 37–41)
 
 ## The chosen step, and why it is the logical next one
 
@@ -11,8 +11,11 @@ or blamed on the wrong thing. The gap the code itself admits — the `shortcut:`
 loop ("regex stripping still miscounts a file with an unterminated quote … the upgrade path is a
 real Lua lexer") — is closed here with a stdlib character scanner.
 
-Branch: `validate-lua-literals-1`. Files touched: `scripts/validate.sh`,
-`scripts/test-validate.sh`, `result.md` (this record). Nothing else, per the task scope.
+Subtask branch `validate-lua-literals-1` touched: `scripts/validate.sh`,
+`scripts/test-validate.sh`, `result.md` (this record). The merged `validate-lua-literals`
+branch additionally touched `AGENTS.md`, `README.md`, `CHANGELOG-beastforge-weaponry.md`,
+`assumptions.md`, `docs/plans/validate-lua-literals.md` (docs subtasks) and, in review round 3,
+`docs/plans/validate-lua-long-comments.md` and the fixture suite again.
 
 ## The bug, reproduced before any change
 
@@ -129,8 +132,10 @@ GREEN ./scripts/validate.sh
 PASS 37
 PASS 38a + 38b
 PASS 39
+PASS 40a + 40b
+PASS 41a + 41b
 -----
-40 passed, 0 failed
+42 passed, 0 failed
 GREEN ./scripts/test-validate.sh
 == ./scripts/test-records.py
 OK: 8 weapons, 12 benches, 13 settings
@@ -143,8 +148,9 @@ GREEN ./scripts/test-lua-settings.py
 exit=0
 
 $ ./scripts/test-validate.sh
-40 passed, 0 failed
-exit=0                    (39 case numbers, 40 assertions: 37, 38a+38b as one, 39)
+42 passed, 0 failed
+exit=0                    (41 case numbers, 42 assertions: 37, 38a+38b, 40a+40b and 41a+41b,
+                          each pair counted as one assertion; re-run at the end of the branch)
 
 $ ./scripts/validate.sh
 OK
@@ -246,3 +252,32 @@ not self-referential about its own count, so adding a case does not break cases 
 Decision recorded here rather than in `assumptions.md`, which this job may not touch (docs subtask
 owns it): the new case is numbered 40a/40b — a pair, matching the style of 15/18/24/27/29/32 — so
 the false-positive guard and the error message are both pinned.
+
+## Review round 3 — the raw-newline rule had no fixture, and two docs contradicted the branch
+
+All three review findings were marked unambiguous.
+
+1. **No fixture pinned the changed behaviour.** The old regex allowed a raw newline inside
+   `"..."`; the scanner now FAILs on it. Measured before this round, on the same throwaway tree:
+   `origin/HEAD` validate.sh → `OK` exit 0 for `local s = "a` newline `b"`; HEAD →
+   `FAIL … unfinished string literal at line 1` exit 1; lupa 2.9 says `unfinished string near '"a'`.
+   Added cases 41a/41b (one `check_two`): 41a, `local s = "a` newline `b"` →
+   `unfinished string literal at line 1`, exit 1; 41b, `local s = "a\` newline `b"` (Lua's
+   backslash-newline escape) → `OK`, exit 0. lupa confirms 41b compiles to `'a\nb'`.
+2. **Stale figures in this record.** Step 3's block said `40 passed, 0 failed` and
+   `39 case numbers, 40 assertions` — those were the Step-1-era numbers; the merged branch runs
+   `42 passed, 0 failed`, 41 case numbers, 42 assertions (inner guarded runs: `37 passed`).
+   The title and the "Files touched" line were fixed the same way.
+3. **`docs/plans/validate-lua-long-comments.md` still claimed** "Lua allows literal newlines
+   inside `"..."`" — wrong, and the CHANGELOG 0.10 and this branch's plan say so. The sentence is
+   now corrected in place and points at `docs/plans/validate-lua-literals.md` as the superseding
+   record.
+
+Final gate, re-run after this round:
+
+```
+$ ./scripts/test-validate.sh        → 42 passed, 0 failed  exit 0
+$ KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh → 37 passed, 0 failed  exit 0
+$ ./scripts/test.sh                 → 4 checks, 4 green   exit 0
+$ ./scripts/validate.sh             → OK                  exit 0
+```

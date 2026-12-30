@@ -12,7 +12,8 @@
 # KEY = value settings where a value may not contain '#' (no inline comments),
 # whole-line # comments and blank lines, elseif-aware Lua block counting, level-N Lua long comments/long strings,
 # settings files nested in subdirectories,
-# unfinished Lua string and long-comment literals (cases 37-39) and level-0 long strings (40a/40b),
+# unfinished Lua string and long-comment literals (cases 37-39), level-0 long strings (40a/40b),
+# raw newlines inside short strings (41a/41b),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
 # scripts/ appears in its run_check lines.
@@ -383,6 +384,16 @@ mkdir -p "$TMP/40b/mods/level0longstringunclosed/scripts/init"
 printf 'local s = [[ an end here\nprint(1)
 ' > "$TMP/40b/mods/level0longstringunclosed/scripts/init/x.lua"
 check_two 40a 0 '^OK$' 40b 1 '^FAIL level0longstringunclosed: mods/level0longstringunclosed/scripts/init/x\.lua unfinished long string at line 1$'
+
+# 41a/41b. a raw newline inside a short string FAILs (Lua 5.1 rejects it, and the old regex
+# tolerated it); the backslash-newline escape inside a short string is legal and must still pass
+fixture 41a rawnewlineinstring
+mkdir -p "$TMP/41a/mods/rawnewlineinstring/scripts/init"
+printf 'local s = "a\nb"\n' > "$TMP/41a/mods/rawnewlineinstring/scripts/init/x.lua"
+fixture 41b escapednewlineinstring
+mkdir -p "$TMP/41b/mods/escapednewlineinstring/scripts/init"
+printf 'local s = "a\\\nb"\n' > "$TMP/41b/mods/escapednewlineinstring/scripts/init/x.lua"
+check_two 41a 1 '^FAIL rawnewlineinstring: mods/rawnewlineinstring/scripts/init/x\.lua unfinished string literal at line 1$' 41b 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

@@ -170,18 +170,21 @@
   wrong and the new plan record says so.
 - Exactly one error per file: the scanner returns at the first unfinished literal and the heredoc
   exits before the block count, so a broken quote never also prints `block keywords unbalanced`.
-- Fixture cases 37, 38a/38b, 39 (and the 40a/40b level-0 pair) landed in the same commit as the
-  scanner, so `./scripts/test.sh` was never red on the branch.
+- Fixture cases 37, 38a/38b, 39, the 40a/40b level-0 pair and the 41a/41b raw-newline pair
+  (added in review round 3) landed in the same commit(s) as the scanner, so `./scripts/test.sh`
+  was never red on the branch.
 - The `scripts/test-records.py` bench-mesh check is deliberately out of scope: the six Beastforge
   bench meshes only resolve in the Workshop download (id 3282759164), not under the game's `mods/`
   folder, so wiring them up is a separate later job.
 - The counts in AGENTS.md, README.md and CHANGELOG 0.10 are the ones measured on this branch:
-  `41 passed, 0 failed` — 40 case numbers, 41 assertions — because the level-0 long-string case
-  (40a/40b) also landed; the plan's expected 39/40 is superseded by the actual run.
+  `42 passed, 0 failed` — 41 case numbers, 42 assertions — because the level-0 long-string case
+  (40a/40b) and the raw-newline pair (41a/41b) also landed; the plan's expected 39/40 is
+  superseded by the actual run.
 - This step changed no scripts: `./scripts/test.sh` was re-run afterwards and printed
   `4 checks, 4 green` with exit 0.
 - Assertion counting follows the suite's own output: a `check_two` pair prints one `PASS` line, so
-  38a/38b and 40a/40b count as one assertion each, while case 34 is two `check` calls and counts as
-  two — hence 40 case numbers, 41 assertions. The CHANGELOG 0.9 entry now states it the same way.
+  38a/38b, 40a/40b and 41a/41b count as one assertion each, while case 34 is two `check` calls and
+  counts as two — hence 41 case numbers, 42 assertions. The CHANGELOG 0.9 entry now states it the
+  same way.
 - The plan record's lupa block lists five snippets (the four failing files plus the raw-newline
   case), so its wording says "those four snippets, plus the raw-newline case" rather than "the same four".
