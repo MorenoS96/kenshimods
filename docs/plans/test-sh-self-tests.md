@@ -159,6 +159,22 @@ None. Every ambiguity found was resolved from the sources and is recorded below.
   `docs/plans/settings-grammar-consistency.md`, but not the named follow-up); the FCS
   `.mod` build and real meshes (human-only per AGENTS.md rule 2).
 
+## 8. Job record — completed on this branch
+
+Case 32's `check_two` line now has the §4 block after it, and the file's header comment names
+the harness rules; `scripts/test.sh` was not touched. Measured on this branch after the edit:
+
+```
+$ ./scripts/test-validate.sh | tail -2
+37 passed, 0 failed      (exit 0, 4.9 s)
+$ KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh | tail -2
+32 passed, 0 failed      (exit 0 — the guard stops the recursion, as designed)
+$ ./scripts/test.sh | tail -2
+4 checks, 4 green        (exit 0)
+$ cd /tmp && bash <repo>/scripts/test.sh | tail -2
+4 checks, 4 green        (exit 0)
+```
+
 ## plan.json
 
 ```json

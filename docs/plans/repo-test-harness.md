@@ -62,9 +62,11 @@ check fails for a mod that does not exist.
 - **CI does not fail when `lupa` is missing.** `test-lua-settings.py` already prints
   `SKIP` and exits 0, so the workflow installs `lupa` with `continue-on-error: true`
   and the run passes either way.
-- **No fixture suite for `test.sh` itself.** Every check it runs is already pinned by
-  its own tests (21 validator fixtures, the record test, 19 `lupa` cases); the harness
-  is verified by running it from the repo root and from `/tmp`.
+- **No fixture suite for `test.sh` itself** — now closed by cases 33–36 of
+  `scripts/test-validate.sh` (see `docs/plans/test-sh-self-tests.md`). Every check it runs is
+  pinned by its own tests, and the harness itself is now pinned: it runs all four checks from
+  any cwd, keeps going after a RED check, reports a missing check script as RED with exit 1,
+  and lists every check script in `scripts/`.
 - **Docs stay per-mod**: the change is recorded in `CHANGELOG-beastforge-weaponry.md`
   (the repo's only changelog) plus this note, and `docs/mod-workflow.md` names no
   commands, so it is untouched.

@@ -15,7 +15,7 @@ Game install (Steam/Proton): `~/.local/share/Steam/steamapps/common/Kenshi/`
 ```sh
 ./scripts/test.sh            # runs every check below in one command
 ./scripts/validate.sh         # structure check on every mods/<name>/
-./scripts/test-validate.sh    # fixture tests for validate.sh itself
+./scripts/test-validate.sh    # fixture tests for validate.sh and for test.sh itself
 ./scripts/test-records.py     # Beastforge Weaponry records are complete and consistent
 ./scripts/test-lua-settings.py # Beastforge settings reader, run in lupa
 ```
@@ -32,7 +32,9 @@ file is read by the init script, and vice versa) and that each weapon's placehol
 mesh exists in the installed game.
 `test-validate.sh` builds temp fixture mods in a temp dir, runs `validate.sh`
 against them and prints `PASS`/`FAIL` per case, exiting 0 only when all cases
-pass. All cases currently pass and pin the validator's behaviour.
+pass. All cases currently pass and pin the validator's behaviour, and cases 33–36 also pin
+`test.sh` itself: it runs all four checks from any cwd, a RED check does not stop the run, a
+missing check script is reported RED with exit 1, and every check script in `scripts/` is run.
 `test-lua-settings.py` runs `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
 in `lupa` against a throwaway install folder and checks settings parsing, clamping and
 the startup report; it prints `SKIP` and exits 0 when `lupa` is not installed.
