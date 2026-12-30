@@ -183,3 +183,66 @@ FAIL m: mods/m/scripts/init/x.lua unfinished long string at line 1        exit=1
 python3 stdlib run the validator and its fixtures. `lupa` appears only as evidence in the tables
 above, and `scripts/test-lua-settings.py` uses it as before (unchanged by this job). The
 `beastforge-weaponry.mod` binary still has to be produced by a human in the FCS.
+
+## Review round 2 — level-0 long strings `[[ … ]]` were a regression, fixed
+
+The review's finding (the one marked unambiguous): the scanner only recognised a long string when
+`[` was immediately followed by `=`, but the regex it replaced, `r'\[(=*)\[.*?\]\1\]'`, matched
+level 0 too. So a valid `[[ … ]]` long string was counted as code and the gate produced false FAILs.
+
+Reproduced on the branch **before** the fix, throwaway tree with three mods, cwd in that tree:
+
+```
+$ bash <repo>/scripts/validate.sh
+FAIL m: mods/m/scripts/init/x.lua block keywords unbalanced (opens=0 ends=1)     # local s = [[ end ]]
+FAIL m2: mods/m2/scripts/init/x.lua block keywords unbalanced (opens=1 ends=0)   # local s = [[ a do here ]]
+FAIL m3: mods/m3/scripts/init/x.lua unfinished string literal at line 1           # local s = [[ it's fine ]]
+exit=1
+```
+
+lupa 2.9 `load` on those same three files returns a Lua function, i.e. all three are valid Lua, so
+the FAILs are false positives:
+
+```
+$ python3 -c "import lupa; lua=lupa.LuaRuntime(); f=lua.eval('function(s) return load(s) end');
+  print(f('local s = [[ end ]]'), f('local s = [[ a do here ]]'), f("local s = [[ it's fine ]]"))"
+<Lua function …> <Lua function …> <Lua function …>
+```
+
+Fix, two lines in `scripts/validate.sh`: the guard becomes
+`if c == "[" and src[i + 1:i + 2] in ("=", "["):` so the existing `=`-counting loop also handles
+level 0 (`close = "]]"`), and the stale comment on the fall-through line is corrected — a *lone*
+`[` (a table index) is code, `[[` is not. The block-counting and repeat/until code is untouched.
+
+Fixtures 40a/40b pin both sides of the rule: `[[ an end here\nstill in the string ]]` is OK (the
+`end` inside is not counted), and the same file without the closing `]]` FAILs as
+`unfinished long string at line 1`, not as a keyword imbalance. lupa agrees: 40a compiles, 40b
+reports `unfinished long string (starting at line 1) near <eof>`. Header comment of the suite now
+lists level-0 long strings.
+
+After the fix, the same throwaway tree:
+
+```
+$ bash <repo>/scripts/validate.sh
+FAIL longcomment: mods/longcomment/scripts/init/x.lua unfinished long comment at line 1
+FAIL longstring: mods/longstring/scripts/init/x.lua unfinished long string at line 1
+FAIL lvl0unclosed: mods/lvl0unclosed/scripts/init/x.lua unfinished long string at line 1
+FAIL str: mods/str/scripts/init/x.lua unfinished string literal at line 1
+exit=1
+```
+
+The three Step-1 bad files still FAIL with the literal message (exit 1), and the three level-0
+long-string files now sit in a mod that reports no FAIL at all.
+
+```
+$ ./scripts/test-validate.sh        → 41 passed, 0 failed   exit 0
+$ ./scripts/test.sh                 → 4 checks, 4 green    exit 0
+$ ./scripts/validate.sh             → OK                   exit 0
+```
+
+(41 assertions, 40 case numbers: 37, 38a+38b as one pair, 39, 40a+40b as one pair. The suite is
+not self-referential about its own count, so adding a case does not break cases 33–36.)
+
+Decision recorded here rather than in `assumptions.md`, which this job may not touch (docs subtask
+owns it): the new case is numbered 40a/40b — a pair, matching the style of 15/18/24/27/29/32 — so
+the false-positive guard and the error message are both pinned.

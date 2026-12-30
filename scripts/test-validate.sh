@@ -12,7 +12,7 @@
 # KEY = value settings where a value may not contain '#' (no inline comments),
 # whole-line # comments and blank lines, elseif-aware Lua block counting, level-N Lua long comments/long strings,
 # settings files nested in subdirectories,
-# unfinished Lua string and long-comment literals (cases 37-39),
+# unfinished Lua string and long-comment literals (cases 37-39) and level-0 long strings (40a/40b),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
 # scripts/ appears in its run_check lines.
@@ -370,6 +370,19 @@ mkdir -p "$TMP/39/mods/unterminatedlongstring/scripts/init"
 printf 'local s = [=[ open\nprint(1)\n' > "$TMP/39/mods/unterminatedlongstring/scripts/init/x.lua"
 run_validate 39
 check 39 1 '^FAIL unterminatedlongstring: mods/unterminatedlongstring/scripts/init/x\.lua unfinished long string at line 1$'
+
+# 40a/40b. a level-0 long string [[ ... ]] is stripped like a level-1 one; the same file
+# with the closing ]] removed FAILs as an unfinished long string instead of a keyword imbalance
+fixture 40a level0longstring
+mkdir -p "$TMP/40a/mods/level0longstring/scripts/init"
+printf 'local s = [[ an end here\nstill in the string ]]
+print(s)
+' > "$TMP/40a/mods/level0longstring/scripts/init/x.lua"
+fixture 40b level0longstringunclosed
+mkdir -p "$TMP/40b/mods/level0longstringunclosed/scripts/init"
+printf 'local s = [[ an end here\nprint(1)
+' > "$TMP/40b/mods/level0longstringunclosed/scripts/init/x.lua"
+check_two 40a 0 '^OK$' 40b 1 '^FAIL level0longstringunclosed: mods/level0longstringunclosed/scripts/init/x\.lua unfinished long string at line 1$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

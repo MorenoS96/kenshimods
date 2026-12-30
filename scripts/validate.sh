@@ -77,7 +77,7 @@ def strip_literals(src):
                 return "", "unfinished string literal at line %d" % line(i)
             i = j + 1
             continue
-        if c == "[" and src[i + 1:i + 2] == "=":             # possible [=[ long string
+        if c == "[" and src[i + 1:i + 2] in ("=", "["):      # possible [[ or [=[ long string
             j = i + 1
             level = 0
             while j < n and src[j] == "=":
@@ -89,7 +89,7 @@ def strip_literals(src):
                     return "", "unfinished long string at line %d" % line(i)
                 i = end + len(close)
                 continue
-        code.append(c)                                      # bare '[' and everything else is code
+        code.append(c)                                      # a lone '[' (index) and everything else is code
         i += 1
     return "".join(code), None
 
