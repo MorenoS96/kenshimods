@@ -14,7 +14,7 @@ Repo-wide harness changes are recorded here because this is the repo's only chan
 
   | `x.lua` contains | before | after | Lua 5.1 (lupa 2.9) says |
   |---|---|---|---|
-  | `local s = "an end here` | `FAIL m: … block keywords unbalanced (opens=0 ends=1)` — right verdict, wrong reason | `FAIL m: … unfinished string literal at line 1` | `unfinished string near '"a'` |
+  | `local s = "an end here` | `FAIL m: … block keywords unbalanced (opens=0 ends=1)` — right verdict, wrong reason | `FAIL m: … unfinished string literal at line 1` | `unfinished string near '"an end here'` |
   | `--[[ never closed, and an end here` | `OK`, exit 0 — silently accepted | `FAIL m: … unfinished long comment at line 1` | `unfinished long comment near '<eof>'` |
   | `local s = [=[ open` + `print(1)` | `OK`, exit 0 — silently accepted | `FAIL m: … unfinished long string at line 1` | `unfinished long string near '<eof>'` |
   | `local s = [[ an end here` + `print(1)` (level 0) | `FAIL m: … block keywords unbalanced (opens=0 ends=1)` — the `end` in "an end here" was counted | `FAIL m: … unfinished long string at line 1` | `unfinished long string near '<eof>'` |
@@ -26,7 +26,7 @@ Repo-wide harness changes are recorded here because this is the repo's only chan
   as `FAIL <mod>: <file> unfinished string literal at line N` / `unfinished long comment at line N`
   / `unfinished long string at line N`, then skips the block count for that file, so a broken quote
   never also prints a spurious `block keywords unbalanced`. The block-keyword stack and the
-  repeat/until check are byte-identical, which is why the 36 older cases still pass. `lupa` is not
+  repeat/until check are byte-identical, which is why the 37 older assertions still pass. `lupa` is not
   used in the gate: CI installs it best-effort, so a scanner in stdlib keeps the gate dependency-free.
 - **A raw newline ends a short string.** Lua 5.1 (and therefore KenshiLua) rejects literal newlines
   inside `"..."` — lupa says `unfinished string near '"a'` — so the scanner stops at the newline.
