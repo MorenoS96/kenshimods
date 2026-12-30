@@ -15,6 +15,46 @@ for a later job (not human-only)" names exactly this, `docs/plans/validate-lua-l
 for a later job" names it too, and `assumptions.md` records it as deliberately out of scope. Every
 other open item is human-only (build the `.mod` in FCS, supply real meshes — AGENTS.md rule 2).
 
+## Evidence (run, not read)
+
+Before the fix (code as of commit `75e46e9`), in a copy of the repo next to a copy of the Workshop
+tree with `Garrutable.mesh` removed and the bench record renamed to a mesh that does not exist
+anywhere:
+
+```
+$ cd /tmp/bf-proof/repo && KENSHI_WORKSHOP_DIR=/tmp/bf-proof/workshop/233860 python3 scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings          # exit 0 — the bad bench was never stat'd
+```
+
+The same tree after the resolver:
+
+```
+FAIL
+  bench Garru Armour Crafting Bench: mesh ./mods/BBGoatsBeastforge/Buildings/Meshes/DoesNotExistTable.mesh is not in the game install or the Beastforge Workshop download
+exit=1
+```
+
+The fixtures were written first and shown red against the unfixed script:
+
+```
+FAIL 42: expected exit 1 matching /^FAIL$/, got exit 0: OK: 8 weapons, 12 benches, 13 settings
+```
+
+and the whole gate on this branch:
+
+```
+./scripts/validate.sh          -> OK                                       exit 0
+./scripts/test-validate.sh     -> 44 passed, 0 failed                      exit 0
+./scripts/test-records.py      -> OK: 8 weapons, 12 benches, 13 settings   exit 0
+./scripts/test-lua-settings.py -> 19 passed, 0 failed (lupa 2.9)           exit 0
+./scripts/test.sh              -> 4 checks, 4 green                        exit 0
+```
+
+`test-validate.sh` prints `PASS 1` … `PASS 43a + 43b`: 43 case numbers, 44 assertions — case 34 is
+two separate `check` calls (`PASS 34a`, `PASS 34b`) while the 15a/15b, 18a/18b, 24a/24b, 27a/27b,
+29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b and 43a/43b pairs each print one `check_two` line. With
+`KENSHIMOD_NO_SELFTEST=1` the suite prints `39 passed, 0 failed`.
+
 ## Design decisions
 
 1. **One resolver, used by both mesh loops.** `./mods/<ModName>/…` is resolved against the Workshop
@@ -25,7 +65,7 @@ other open item is human-only (build the `.mod` in FCS, supply real meshes — A
    match `records/benches.json` exactly, verified by `ls`.
 2. **Hardcode the Workshop id, do not search.** `WORKSHOP_MODS = {"BBGoatsBeastforge": "3282759164"}`
    with a one-line comment; the id is already recorded in `AGENTS.md`, the mod README and the changelog.
-   A recursive scan of ~230 download folders is slower and less predictable. Unknown mod names fall
+   A recursive scan of ~250 download folders is slower and less predictable. Unknown mod names fall
    back to the game root, which is how a mod the human copies into `mods/` behaves.
 3. **Make both roots env-overridable** — `KENSHI_GAME_DIR` and `KENSHI_WORKSHOP_DIR`, defaulting to
    the absolute paths AGENTS.md documents. This is the only way to make the new fixtures
@@ -81,18 +121,20 @@ other open item is human-only (build the `.mod` in FCS, supply real meshes — A
 - The FCS is a Windows GUI app under Proton and there is no Lua interpreter; the `.mod` binary and
   real mesh art remain human work (AGENTS.md rule 2). This job changes only test code and docs.
 
-## Done when
+## Done when — measured on this branch
 
-- `./scripts/test.sh` → `4 checks, 4 green`, exit 0.
-- `./scripts/test-validate.sh` → `44 passed, 0 failed` (43 case numbers, 44 assertions), exit 0.
+- `./scripts/test.sh` → `4 checks, 4 green`, exit 0. ✔
+- `./scripts/test-validate.sh` → `44 passed, 0 failed` (43 case numbers, 44 assertions), exit 0. ✔
 - `./scripts/test-records.py` → `OK: 8 weapons, 12 benches, 13 settings`, exit 0, with the six Beastforge
-  bench meshes actually stat'd on this machine; deleting one file from a temp copy of the Workshop
-  tree makes it FAIL.
-- Fixture 42 shown red before the resolver and green after, with output pasted in `result.md`.
+  bench meshes actually stat'd from the Workshop download; deleting one file from a temp copy of the
+  Workshop tree makes it FAIL. ✔
+- Fixture 42 shown red before the resolver and green after, with output pasted in `result.md`. ✔
+- CHANGELOG 0.11, READMEs, AGENTS.md, `assumptions.md` and `result.md` updated to the measured counts. ✔
 
 ## Open questions
 
 None — every ambiguity above is resolved from the repo, the code, or measured output on this machine.
+Both subtasks (the resolver plus fixtures, and this docs record) are on this branch and green.
 
 ## plan.json
 
