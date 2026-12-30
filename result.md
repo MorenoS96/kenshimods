@@ -1,61 +1,136 @@
-# result — `scripts/test.sh`, the CI gate, now has fixture cases 33–36 of its own
+# result — `scripts/validate.sh` now catches unfinished Lua literals (fixtures 37–39)
 
 ## The chosen step, and why it is the logical next one
 
-`scripts/test.sh` is the command CI runs on every push and pull request, yet it was the only
-behaviour in the repo with zero automated coverage. The repo names this exact gap twice:
-`docs/plans/repo-test-harness.md` ("**No fixture suite for `test.sh` itself** … the harness
-is verified by running it from the repo root and from `/tmp`") and
-`docs/plans/validate-records-fixtures.md` ("**`test.sh` itself still has no test.** … left as
-**the next follow-up** rather than bundled here"). Everything else outstanding is human-only
-(build `beastforge-weaponry.mod` in the FCS, replace the placeholder meshes — AGENTS.md
-rule 2), so adding the harness's own tests is the smallest step an agent can take.
+`docs/plans/validate-lua-literals.md` is the only plan on the repo's roadmap whose work is
+still unfinished, and it is the only one an agent *can* do: the remaining items are human-only
+(build `beastforge-weaponry.mod` in the FCS, replace the placeholder meshes — AGENTS.md rule 2).
+`validate.sh` is the hard pre-PR gate (`scripts/test.sh`, `.github/workflows/tests.yml`), and its
+Lua check strips comments and strings with one regex, so a never-closed literal is either blessed
+or blamed on the wrong thing. The gap the code itself admits — the `shortcut:` comment on the Lua
+loop ("regex stripping still miscounts a file with an unterminated quote … the upgrade path is a
+real Lua lexer") — is closed here with a stdlib character scanner.
 
-The plan for it is `docs/plans/test-sh-self-tests.md`; this branch implements it. Like the
-records-fixture job, the job **pins current behaviour rather than changing it**:
-`scripts/test.sh` was not modified.
+Branch: `validate-lua-literals-1`. Files touched: `scripts/validate.sh`,
+`scripts/test-validate.sh`, `result.md` (this record). Nothing else, per the task scope.
 
-## Files changed
+## The bug, reproduced before any change
 
-- `scripts/test-validate.sh` — cases 33–36 inserted after case 32 and before the summary,
-  plus a header-comment line naming the harness rules now pinned, plus the
-  `KENSHIMOD_NO_SELFTEST=1` recursion guard.
-- `CHANGELOG-beastforge-weaponry.md` — new `## 0.9` entry at the top.
-- `AGENTS.md`, `README.md`, `mods/beastforge-weaponry/README.md` — new case count and what
-  the harness cases pin.
-- `docs/plans/repo-test-harness.md` — the "No fixture suite for `test.sh` itself" decision now
-  points at cases 33–36.
-- `docs/plans/test-sh-self-tests.md` — §8 job record with the measured outputs.
-- `assumptions.md` — the last follow-up line replaced with the resolved state plus the
-  decisions taken (separate broken mod dir for 34; 34a/34b count as two assertions; `test.sh`
-  pinned, not changed).
-
-## Baseline before the change (measured on this branch)
+Throwaway tree `mods/m/scripts/init/x.lua`, run as `bash <repo>/scripts/validate.sh` with cwd in
+that tree (branch `validate-lua-literals-1` @ `904b4dd`, validator unmodified):
 
 ```
-$ ./scripts/test.sh          -> 4 checks, 4 green, exit 0 (~1.1 s)
-$ ./scripts/test-validate.sh -> 32 passed, 0 failed, exit 0
+$ printf 'local s = "an end here\n'          > mods/m/scripts/init/x.lua
+$ bash scripts/validate.sh
+FAIL m: mods/m/scripts/init/x.lua block keywords unbalanced (opens=0 ends=1)
+exit=1                       # wrong reason; the real fault is the unclosed quote
+
+$ printf -- '--[[ never closed, and an end here\n' > mods/m/scripts/init/x.lua
+$ bash scripts/validate.sh
+OK
+exit=0                       # invalid Lua, silently accepted
+
+$ printf 'local s = [=[ open\nprint(1)\n'    > mods/m/scripts/init/x.lua
+$ bash scripts/validate.sh
+OK
+exit=0                       # invalid Lua, silently accepted
 ```
 
-## Final gate, measured after the change
+A real Lua runtime (lupa 2.9 installed on this machine, `lua.compile`) calls all three syntax
+errors, so the gate is wrong, not the fixtures:
+
+| x.lua contains | validate.sh before | lupa says |
+|---|---|---|
+| `local s = "an end here` | `FAIL … block keywords unbalanced (opens=0 ends=1)` | `unfinished string near '"an end here'` |
+| `--[[ never closed, and an end here` | `OK`, exit 0 | `unfinished long comment (starting at line 1) near <eof>` |
+| `local s = [=[ open` + `print(1)` | `OK`, exit 0 | `unfinished long string (starting at line 1) near <eof>` |
+
+## Step 1 — fixtures first (red)
+
+Cases 37, 38a/38b and 39 were added verbatim to `scripts/test-validate.sh` after the 33–36
+harness block, before the `echo "-----"` summary, reusing the existing `fixture`,
+`run_validate`, `check` and `check_two` helpers, plus a header-comment line naming the new rule.
+Run against the *old* validator (`HEAD:scripts/validate.sh`, self-test guard set so the nested
+`test.sh` runs do not recurse):
 
 ```
-$ ./scripts/test-validate.sh | tail -2
-PASS 34a
-PASS 34b
-PASS 35
-PASS 36
+$ KENSHIMOD_NO_SELFTEST=1 bash scripts/test-validate.sh
+PASS 1 … PASS 32a + 32b        (all 32 non-harness cases still green)
+FAIL 37: expected exit 1 matching /^FAIL unterminatedstring: mods/unterminatedstring/scripts/init/x\.lua unfinished string literal at line 1$/, got exit 1: FAIL unterminatedstring: mods/unterminatedstring/scripts/init/x.lua block keywords unbalanced (opens=0 ends=1)
+FAIL 38a/38b: got 0/OK and 0/OK
+FAIL 39: expected exit 1 matching /^FAIL unterminatedlongstring: mods/unterminatedlongstring/scripts/init/x\.lua unfinished long string at line 1$/, got exit 0: OK
 -----
-37 passed, 0 failed
-exit=0            (4.9 s; 36 case numbers, 37 assertions, 34a/34b like 15a/15b etc.)
+32 passed, 3 failed
+exit=1
+```
 
+Note on the plan's wording ("37 must PASS and 38a and 39 must FAIL before the fix"): case 37 is
+also red before the fix — the old validator names the file but blames block keywords, so the
+message regex does not match. The 37 *existing* assertions do stay green, which is the real point.
+Without the `KENSHIMOD_NO_SELFTEST` guard the run prints `34 passed, 6 failed`, because cases
+33/34a/34b each run a full `test.sh` against a copy of the repo that at that moment contains the
+red fixtures — expected, and it disappears once the fix lands.
+
+## Step 2 — the fix
+
+In `scripts/validate.sh`, only the `SKIP` regex + `finditer` strip inside the existing
+`python3 - "$lua" <<'PY'` heredoc is replaced by one left-to-right scanner `strip_literals(src)`
+returning `(code, err)`:
+
+- `--` followed by `[`: read the `=` level, require the second `[`, then look for `]` + the same
+  number of `=` + `]`. Missing close → `unfinished long comment at line N` (N = the line of `--[[`).
+  `--` otherwise skips to the next newline (or EOF).
+- `"` or `'`: scan honouring `\` escapes to the matching quote; a raw newline or EOF first is
+  Lua 5.1's "unfinished string" → `unfinished string literal at line N` (N = the line of the quote).
+  Lua 5.1 does not allow raw newlines inside a short string (checked with lupa 2.9:
+  `local s = 'a` + newline + `b'` → `unfinished string near ''a'`), so stopping at the newline is
+  correct; `\` + newline is still an escape and is skipped.
+- `[` followed by `=`* and `[`: long string, closed at the same level, else
+  `unfinished long string at line N`. A bare `[` (no `=`) is ordinary code.
+- Everything else is appended to `code` and counted as before.
+
+In the heredoc: `code, err = strip_literals(src)`, and if `err` is truthy it is printed and the
+script exits 0 for that file, so an unfinished literal produces exactly one error and the block
+count is not also printed. The FAIL line still comes from the unchanged
+`echo "FAIL $name: $lua $err"`. The token-stack block counting and the repeat/until check are
+byte-identical — checked programmatically against `HEAD` (`block-counting identical: True`).
+
+The `shortcut:` comment above the loop now names the real remaining limit: the scanner only
+guarantees literals are closed and block keywords / repeat-until balance; it does not check Lua
+syntax inside the code (no keyword, table or goto validation). The upgrade path is compiling every
+file with lupa in `scripts/test-lua-settings.py`, or running `luac -p`.
+
+## Extra scanner-vs-runtime spot checks (measured, not in the fixture suite)
+
+Nine files run through both the new scanner and lupa; the verdicts agree on every one:
+
+| x.lua | validate.sh now | lupa |
+|---|---|---|
+| `local s = "a "b" end` (unescaped quote inside the string) | `FAIL … unfinished string literal at line 1` | `unfinished string near '" end'` |
+| `local s = "a \"b\" end"` (escaped quotes) + `if x then print(s) end` | `OK` | OK |
+| `--[[ line one\nend here\n]]` + `if a then print(1) end` | `OK` | OK |
+| `local t = { [1] = "x" }` + `if t then print(1) end` | `OK` | OK |
+| `local s = "unterminated at eof` (no trailing newline) | `FAIL … unfinished string literal at line 1` | `unfinished string near <eof>` |
+| `print("ok")` then `--[[ unclosed` on line 2 | `FAIL … unfinished long comment at line 2` | `unfinished long comment (starting at line 2) near <eof>` |
+| `local s = [=[ ]] incomplete` | `FAIL … unfinished long string at line 1` | `unfinished long string (starting at line 1) near <eof>` |
+| `local s = 'a` + newline + `b'` | `FAIL … unfinished string literal at line 1` | `unfinished string near ''a'` |
+| `local s = [=[ a ]==]` (wrong level) | `FAIL … unfinished long string at line 1` | `unfinished long string (starting at line 1) near <eof>` |
+| `--[==[ closed ]==]` + `repeat print(1) until x` | `OK` | OK |
+
+## Step 3 — verification (real output)
+
+```
 $ ./scripts/test.sh
 == ./scripts/validate.sh
 OK
 GREEN ./scripts/validate.sh
 == ./scripts/test-validate.sh
-...
-37 passed, 0 failed
+…
+PASS 37
+PASS 38a + 38b
+PASS 39
+-----
+40 passed, 0 failed
 GREEN ./scripts/test-validate.sh
 == ./scripts/test-records.py
 OK: 8 weapons, 12 benches, 13 settings
@@ -66,24 +141,108 @@ GREEN ./scripts/test-lua-settings.py
 -----
 4 checks, 4 green
 exit=0
+
+$ ./scripts/test-validate.sh
+40 passed, 0 failed
+exit=0                    (39 case numbers, 40 assertions: 37, 38a+38b as one, 39)
+
+$ ./scripts/validate.sh
+OK
+exit=0                    (the real mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua
+                          still passes; the other checks also stay green)
 ```
 
-Recursion-guard proof: the `test.sh` runs nested inside cases 33–36 are invoked with
-`KENSHIMOD_NO_SELFTEST=1`, and `./scripts/test-validate.sh` with that variable set prints
-`32 passed, 0 failed` — the inner runs do not recurse.
+And the three bad files from the repro now FAIL with the literal message:
 
-Case 34 uses its own `mods/broken/` fixture (an empty `broken.mod` plus a settings line with
-an inline `#`) rather than editing `mods/beastforge-weaponry/beastforge-weaponry_settings.txt`:
-touching the real settings file would make three checks red and turn `FAILED:` into a list.
-Case 36 scans `scripts/` and fails if any check script is missing from `test.sh`'s
-`run_check` lines.
+```
+FAIL m: mods/m/scripts/init/x.lua unfinished string literal at line 1     exit=1
+FAIL m: mods/m/scripts/init/x.lua unfinished long comment at line 1       exit=1
+FAIL m: mods/m/scripts/init/x.lua unfinished long string at line 1        exit=1
+```
 
-**No Kenshi, FCS or game-Lua runtime was used by this job.** Only bash and python3 (plus
-`lupa` inside `test-lua-settings.py`) run the repo's own checks.
+## Assumptions and decisions (this job may not touch `assumptions.md` — docs subtask owns it)
 
-## Human-only follow-ups, unchanged
+- The gate stays dependency-free: scanner in the existing heredoc, no `lupa`/`luac` requirement.
+- A raw newline ends a short string (Lua 5.1 behaviour, verified with lupa 2.9); `\` + newline is
+  still an escape.
+- The first unfinished literal is the only error printed for that file.
+- Fixtures 37–39 and the fix land in one commit, so the gate is never left red on the branch.
+- Long comments/strings must close at the same `=` level (no nesting), same rule as before.
+- lupa here is 2.9 with its default runtime (`lupa.lua55`); `lupa.LuaRuntime().compile` is what was
+  run. It reports the same unfinished-literal messages as the game's Lua for these cases.
 
-- Build `beastforge-weaponry.mod` in the FCS (AGENTS.md rule 2 — the FCS is a Windows GUI app
-  under Proton and cannot be driven headlessly).
-- Replace the vanilla placeholder meshes in `records/weapons.json` and `records/benches.json`
-  with real Beastforge art.
+## Not done here, on purpose
+
+- `scripts/test-records.py` still skips the six Beastforge bench mesh paths because they only
+  resolve inside the Workshop download (`233860/3282759164`), not under this repo's `mods/`. That
+  is a separate job; bundling it would make one PR two unrelated changes.
+- Full Lua syntax checking (`luac -p` or compiling every file in lupa) is named in the new
+  `shortcut:` comment as the upgrade path, not implemented.
+
+**No Kenshi, FCS or game Lua runtime was used by this job** (AGENTS.md rule 2): only bash and
+python3 stdlib run the validator and its fixtures. `lupa` appears only as evidence in the tables
+above, and `scripts/test-lua-settings.py` uses it as before (unchanged by this job). The
+`beastforge-weaponry.mod` binary still has to be produced by a human in the FCS.
+
+## Review round 2 — level-0 long strings `[[ … ]]` were a regression, fixed
+
+The review's finding (the one marked unambiguous): the scanner only recognised a long string when
+`[` was immediately followed by `=`, but the regex it replaced, `r'\[(=*)\[.*?\]\1\]'`, matched
+level 0 too. So a valid `[[ … ]]` long string was counted as code and the gate produced false FAILs.
+
+Reproduced on the branch **before** the fix, throwaway tree with three mods, cwd in that tree:
+
+```
+$ bash <repo>/scripts/validate.sh
+FAIL m: mods/m/scripts/init/x.lua block keywords unbalanced (opens=0 ends=1)     # local s = [[ end ]]
+FAIL m2: mods/m2/scripts/init/x.lua block keywords unbalanced (opens=1 ends=0)   # local s = [[ a do here ]]
+FAIL m3: mods/m3/scripts/init/x.lua unfinished string literal at line 1           # local s = [[ it's fine ]]
+exit=1
+```
+
+lupa 2.9 `load` on those same three files returns a Lua function, i.e. all three are valid Lua, so
+the FAILs are false positives:
+
+```
+$ python3 -c "import lupa; lua=lupa.LuaRuntime(); f=lua.eval('function(s) return load(s) end');
+  print(f('local s = [[ end ]]'), f('local s = [[ a do here ]]'), f("local s = [[ it's fine ]]"))"
+<Lua function …> <Lua function …> <Lua function …>
+```
+
+Fix, two lines in `scripts/validate.sh`: the guard becomes
+`if c == "[" and src[i + 1:i + 2] in ("=", "["):` so the existing `=`-counting loop also handles
+level 0 (`close = "]]"`), and the stale comment on the fall-through line is corrected — a *lone*
+`[` (a table index) is code, `[[` is not. The block-counting and repeat/until code is untouched.
+
+Fixtures 40a/40b pin both sides of the rule: `[[ an end here\nstill in the string ]]` is OK (the
+`end` inside is not counted), and the same file without the closing `]]` FAILs as
+`unfinished long string at line 1`, not as a keyword imbalance. lupa agrees: 40a compiles, 40b
+reports `unfinished long string (starting at line 1) near <eof>`. Header comment of the suite now
+lists level-0 long strings.
+
+After the fix, the same throwaway tree:
+
+```
+$ bash <repo>/scripts/validate.sh
+FAIL longcomment: mods/longcomment/scripts/init/x.lua unfinished long comment at line 1
+FAIL longstring: mods/longstring/scripts/init/x.lua unfinished long string at line 1
+FAIL lvl0unclosed: mods/lvl0unclosed/scripts/init/x.lua unfinished long string at line 1
+FAIL str: mods/str/scripts/init/x.lua unfinished string literal at line 1
+exit=1
+```
+
+The three Step-1 bad files still FAIL with the literal message (exit 1), and the three level-0
+long-string files now sit in a mod that reports no FAIL at all.
+
+```
+$ ./scripts/test-validate.sh        → 41 passed, 0 failed   exit 0
+$ ./scripts/test.sh                 → 4 checks, 4 green    exit 0
+$ ./scripts/validate.sh             → OK                   exit 0
+```
+
+(41 assertions, 40 case numbers: 37, 38a+38b as one pair, 39, 40a+40b as one pair. The suite is
+not self-referential about its own count, so adding a case does not break cases 33–36.)
+
+Decision recorded here rather than in `assumptions.md`, which this job may not touch (docs subtask
+owns it): the new case is numbered 40a/40b — a pair, matching the style of 15/18/24/27/29/32 — so
+the false-positive guard and the error message are both pinned.
