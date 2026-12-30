@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Fixture tests for scripts/validate.sh.
+# Fixture tests for scripts/validate.sh, scripts/test.sh and scripts/test-records.py.
 #
 # Builds a tiny temp repo (mods/<name>/...) per case, runs validate.sh with cwd
-# set to that repo, and asserts the FAIL/OK lines and the exit code.
+# set to that repo, and asserts the FAIL/OK lines and the exit code. Cases 42 and
+# 43a/43b run scripts/test-records.py the same way and pin how it resolves bench
+# meshes (game root vs Steam Workshop download).
 #
 # All cases pass and pin validate.sh's behaviour: records/*.json validation
 # (top level must be an object of arrays, every array element a record object,
@@ -16,7 +18,10 @@
 # raw newlines inside short strings (41a/41b),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
-# scripts/ appears in its run_check lines.
+# scripts/ appears in its run_check lines,
+# and scripts/test-records.py's bench-mesh resolution (cases 42, 43a/43b): a bench mesh that
+# points at the Beastforge Workshop download FAILs when that mesh is missing, real records pass,
+# and the whole mesh check is skipped silently when neither Kenshi nor the Workshop tree exists.
 set -u
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -30,19 +35,31 @@ fail=0
 # fixture <case> <modname>  ->  $TMP/<case>/mods/<modname>/
 fixture() { mkdir -p "$TMP/$1/mods/$2"; }
 
+# repo_copy <case>  ->  $TMP/<case>/ with this repo's scripts/ and mods/ copied in
+repo_copy() { mkdir -p "$TMP/$1"; cp -r "$SCRIPT_DIR" "$TMP/$1/scripts"; cp -r "$SCRIPT_DIR/../mods" "$TMP/$1/mods"; }
+
 # run_validate <case>  ->  sets OUT and CODE globals
 run_validate() {
   OUT=$(cd "$TMP/$1" && bash "$VALIDATE")
   CODE=$?
 }
 
-# check_two <caseA> <exitA> <regexA> <caseB> <exitB> <regexB> -> one PASS/FAIL line for a pair
+# run_records <case> [ENV=VAL ...]  ->  run test-records.py with cwd in the case dir
+run_records() {
+  OUT=$(cd "$TMP/$1" && env "${@:2}" python3 "$SCRIPT_DIR/test-records.py")
+  CODE=$?
+}
+
+# which runner check/check_two use; switched to run_records for the test-records.py cases
+RUNNER=run_validate
+
+# check_two <caseA> <exitA> <regexA> <caseB> <exitB> <regexB> [ENV=VAL for B] -> one PASS/FAIL line for a pair
 check_two() {
-  run_validate "$1"
+  $RUNNER "$1"
   code1=$CODE out1=$OUT
   ok=1
   { [ "$code1" -eq "$2" ] && printf '%s\n' "$out1" | grep -qE "$3"; } || ok=0
-  run_validate "$4"
+  $RUNNER "$4" "${@:7}"
   { [ "$CODE" -eq "$5" ] && printf '%s\n' "$OUT" | grep -qE "$6"; } || ok=0
   if [ "$ok" -eq 1 ]; then
     echo "PASS $1 + $4"
@@ -53,9 +70,10 @@ check_two() {
   fi
 }
 
-# check <case> <expected-exit> <expected-output-regex>
+# check <case> <expected-exit> <expected-output-regex> [extra-output-regex]
 check() {
-  if [ "$CODE" -eq "$2" ] && printf '%s\n' "$OUT" | grep -qE "$3"; then
+  if [ "$CODE" -eq "$2" ] && printf '%s\n' "$OUT" | grep -qE "$3" &&
+     { [ $# -lt 4 ] || printf '%s\n' "$OUT" | grep -qE "$4"; }; then
     echo "PASS $1"
     pass=$((pass + 1))
   else
@@ -320,7 +338,6 @@ check_two 32a 0 '^OK$' 32b 1 '^FAIL emptyweapons:.*no non-empty array of record 
 # Guard: test.sh runs this file, so every test.sh below is invoked with
 # KENSHIMOD_NO_SELFTEST=1, which makes this file skip these cases and stop the recursion.
 if [ "${KENSHIMOD_NO_SELFTEST:-0}" != "1" ]; then
-  repo_copy() { mkdir -p "$TMP/$1"; cp -r "$SCRIPT_DIR" "$TMP/$1/scripts"; cp -r "$SCRIPT_DIR/../mods" "$TMP/$1/mods"; }
   run_test_sh() { OUT=$(cd "${2:-$TMP/$1}" && KENSHIMOD_NO_SELFTEST=1 bash "$TMP/$1/scripts/test.sh"); CODE=$?; }
 
   # 33. a clean repo copy run from OUTSIDE the repo root still runs all four checks
@@ -394,6 +411,28 @@ fixture 41b escapednewlineinstring
 mkdir -p "$TMP/41b/mods/escapednewlineinstring/scripts/init"
 printf 'local s = "a\\\nb"\n' > "$TMP/41b/mods/escapednewlineinstring/scripts/init/x.lua"
 check_two 41a 1 '^FAIL rawnewlineinstring: mods/rawnewlineinstring/scripts/init/x\.lua unfinished string literal at line 1$' 41b 0 '^OK$'
+
+# ---- cases 42-43: scripts/test-records.py resolves bench meshes against the game install
+# and the Steam Workshop download of BBGoatsBeastforge (Workshop id 3282759164) ----
+REAL_WORKSHOP=/home/morenoschuenemann/.local/share/Steam/steamapps/workshop/content/233860/3282759164
+WORKSHOP_MESHES="$TMP/42/workshop/3282759164/Buildings/Meshes"
+
+# 42. a bench mesh that lives in the Workshop download but does not exist there -> FAIL naming it
+repo_copy 42
+mkdir -p "$WORKSHOP_MESHES"
+for m in Beakbench.mesh Bonedogtable.mesh LeviathanBench.mesh Skimmerbench.mesh Turtable.mesh; do
+  cp "$REAL_WORKSHOP/Buildings/Meshes/$m" "$WORKSHOP_MESHES/$m" 2>/dev/null || printf 'placeholder mesh\n' > "$WORKSHOP_MESHES/$m"
+done
+sed -i 's/Garrutable\.mesh/DoesNotExistTable.mesh/' "$TMP/42/mods/beastforge-weaponry/records/benches.json"
+RUNNER=run_records
+run_records 42 KENSHI_WORKSHOP_DIR="$TMP/42/workshop"
+check 42 1 '^FAIL$' 'DoesNotExistTable\.mesh'
+
+# 43a/43b. the real records pass with default roots (no false positive from the Workshop paths),
+# and with neither root present the mesh check is skipped silently, which is what CI sees.
+repo_copy 43a
+repo_copy 43b
+check_two 43a 0 '^OK: 8 weapons, 12 benches, 13 settings$' 43b 0 '^OK: 8 weapons, 12 benches, 13 settings$' KENSHI_GAME_DIR=/nonexistent KENSHI_WORKSHOP_DIR=/nonexistent
 
 echo "-----"
 echo "$pass passed, $fail failed"

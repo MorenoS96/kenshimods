@@ -7,7 +7,8 @@ counts still match the seed, every weapon's bench exists in records/benches.json
 the settings file only contains declared tunables in their clamped ranges, the
 init Lua reads exactly the keys the settings file defines, and every weapon's
 placeholder mesh and every standalone bench mesh is a real file in the installed
-game.
+game, and the six armour bench meshes are found in the BBGoatsBeastforge Steam Workshop
+download the mod depends on.
 
 Run: ./scripts/test-records.py
 """
@@ -37,10 +38,26 @@ SETTINGS_RANGE = {
     "SCRAP_COST_SCALE": (0.5, 3.0),
     "MIN_SMITHING_SKILL": (0, 80),
 }
-GAME = "/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi"
+GAME = os.environ.get("KENSHI_GAME_DIR", "/home/morenoschuenemann/.local/share/Steam/steamapps/common/Kenshi")
+# BBGoatsBeastforge's meshes are not under the game's mods/ folder; they live in the Steam
+# Workshop download, id 3282759164 (documented in AGENTS.md and mods/beastforge-weaponry/README.md)
+WORKSHOP = os.environ.get("KENSHI_WORKSHOP_DIR",
+                          "/home/morenoschuenemann/.local/share/Steam/steamapps/workshop/content/233860")
+WORKSHOP_MODS = {"BBGoatsBeastforge": "3282759164"}
 LUA = f"{MOD}/scripts/init/beastforge-weaponry.lua"
 
 errors = []
+
+
+def mesh_paths(mesh):
+    """Where a record's mesh actually is: the game root, or, for a mods/<name>/ path of a
+    Workshop mod, <WORKSHOP>/<id>/<rest>. A root that is not there yields no candidate."""
+    path = os.path.normpath(mesh.replace("\\", "/"))
+    parts = path.split("/")
+    if os.path.isdir(GAME):
+        yield os.path.join(GAME, path)
+    if os.path.isdir(WORKSHOP) and len(parts) > 2 and parts[0] == "mods" and parts[1] in WORKSHOP_MODS:
+        yield os.path.join(WORKSHOP, WORKSHOP_MODS[parts[1]], *parts[2:])
 
 
 def check(cond, msg):
@@ -75,13 +92,14 @@ endgame = [w["name"] for w in weapons if w.get("tier") == "endgame"]
 check(len(endgame) == 1 and endgame[0] == "Leviathan Greatsword",
       f"expected exactly one endgame weapon, the Leviathan Greatsword, got {endgame}")
 
-# shortcut: skipped silently when the game is not installed, so the test still passes
-# on machines without Kenshi. Upgrade path: vendor the meshes in the mod folder and
-# check them against mods/beastforge-weaponry/items/... instead.
-if os.path.isdir(GAME):
+# shortcut: the mesh check is skipped silently when neither the game install nor the
+# Workshop download tree is present, so the test still passes on machines without Kenshi.
+# Upgrade path: vendor the meshes in the mod folder and check them against
+# mods/beastforge-weaponry/items/... instead.
+if os.path.isdir(GAME) or os.path.isdir(WORKSHOP):
     for w in weapons:
-        mesh = os.path.normpath(w["mesh"].replace("\\", "/"))
-        check(os.path.isfile(os.path.join(GAME, mesh)),
+        paths = list(mesh_paths(w["mesh"]))
+        check(not paths or any(os.path.isfile(p) for p in paths),
               f"{w['name']}: placeholder mesh {w['mesh']} is not in the game install")
 
 with open(f"{MOD}/records/benches.json") as f:
@@ -100,17 +118,11 @@ for b in benches:
 check(all(w["bench"] in bench_names for w in weapons),
       "some weapon points at a bench that is not in records/benches.json")
 
-# shortcut: the six armour benches point at ./mods/BBGoatsBeastforge/Buildings/Meshes/,
-# which lives in the Steam Workshop download (id 3282759164), not under the game's
-# mods/ folder, so those six paths are skipped; the six standalone benches use vanilla
-# smithy meshes and are checked.
-if os.path.isdir(GAME):
+if os.path.isdir(GAME) or os.path.isdir(WORKSHOP):
     for b in benches:
-        if b["mesh"].startswith("./mods/BBGoatsBeastforge"):
-            continue
-        mesh = os.path.normpath(b["mesh"].replace("\\", "/"))
-        check(os.path.isfile(os.path.join(GAME, mesh)),
-              f"bench {b['name']}: mesh {b['mesh']} is not in the game install")
+        paths = list(mesh_paths(b["mesh"]))
+        check(not paths or any(os.path.isfile(p) for p in paths),
+              f"bench {b['name']}: mesh {b['mesh']} is not in the game install or the Beastforge Workshop download")
 
 settings = {}
 with open(f"{MOD}/beastforge-weaponry_settings.txt") as f:
