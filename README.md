@@ -26,13 +26,13 @@ request, so nothing can merge with a failing check.
 `validate.sh` checks that each mod has a `.mod`, `scripts/init/*.lua` or
 `records/*.json`, that settings files are only blank lines, whole-line `#`
 comments, or `KEY=value` lines with no `#` inside the value, and that non-empty
-Lua files have balanced block keywords.
+Lua files have balanced block keywords and no unfinished `"..."`, `--[[ ... ]]` or `[=[ ... ]=]` literal.
 `test-records.py` also checks settings/Lua key coverage (every `KEY` in the settings
 file is read by the init script, and vice versa) and that each weapon's placeholder
 mesh exists in the installed game.
 `test-validate.sh` builds temp fixture mods in a temp dir, runs `validate.sh`
 against them and prints `PASS`/`FAIL` per case, exiting 0 only when all cases
-pass. All cases currently pass and pin the validator's behaviour, and cases 33–36 also pin
+pass. All 41 cases — 42 assertions — currently pass and pin the validator's behaviour, including the unfinished-literal scanner added in 0.10 (cases 37, the 38a/38b pair, 39, the 40a/40b pair and the 41a/41b pair), which reports an unclosed `"..."`, `'...'`, `--[[ ... ]]` or `[=[ ... ]=]` as `unfinished string literal at line N`, `unfinished long comment at line N` or `unfinished long string at line N` instead of blaming a keyword imbalance; and cases 33–36 also pin
 `test.sh` itself: it runs all four checks from any cwd, a RED check does not stop the run, a
 missing check script is reported RED with exit 1, and every check script in `scripts/` is run.
 `test-lua-settings.py` runs `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
