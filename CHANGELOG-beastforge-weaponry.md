@@ -1,5 +1,33 @@
 # Changelog — Beastforge Weaponry
 
+## 0.9 — `scripts/test.sh`, the CI gate, now has its own fixtures (2026-12-29)
+
+Repo-wide harness changes are recorded here because this is the repo's only changelog
+(precedent: the 0.6 entry).
+
+- **The gap**: `scripts/test.sh` is the command CI runs on every push and pull request, but
+  nothing tested that it runs all four checks, works from any cwd, aggregates `GREEN`/`RED`
+  correctly, reports a missing check script as red, and exits 1 when anything is red.
+  `docs/plans/repo-test-harness.md` ("No fixture suite for `test.sh` itself") and
+  `docs/plans/validate-records-fixtures.md` ("`test.sh` itself still has no test") both named
+  this as the next follow-up.
+- **What was pinned** — cases 33–36 in `scripts/test-validate.sh`; `test.sh` itself was not
+  changed, the job pins current behaviour:
+  - 33: a clean copy of the repo run from *outside* the repo root still prints `4 checks, 4 green`, exit 0.
+  - 34a/34b: one bad settings line (`KEY=value # inline comment` in a separate `mods/broken/`)
+    makes `validate.sh` RED while the other three checks still run and stay green: exit 1,
+    `4 checks, 3 green`, `FAILED: ./scripts/validate.sh`.
+  - 35: a missing check script is reported `RED ./scripts/test-records.py (exit 1)`, not skipped.
+  - 36: every check script in `scripts/` appears in one of `test.sh`'s `run_check` lines, so a
+    future check cannot be added and forgotten.
+- **Recursion guard**: `test.sh` runs `test-validate.sh`, so every inner `test.sh` is invoked
+  with `KENSHIMOD_NO_SELFTEST=1`; with the guard set the file skips cases 33–36 and inner runs
+  print `32 passed, 0 failed` — observed in the verification run.
+- **Verification**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0; `./scripts/test-validate.sh`
+  → `37 passed, 0 failed`, exit 0 — 36 case numbers, 37 assertions (34a/34b, following the
+  15a/15b, 18a/18b and 24a/24b precedent). Suite time rises from about 1 s to about 4.9 s
+  because three full four-check runs are nested inside; CI is unaffected in practice.
+
 ## 0.8 — validate.sh's records rules are pinned by fixtures 25–32 (2026-12-29)
 
 - **The gap**: `scripts/validate.sh` already checks every `mods/<name>/records/*.json`, but

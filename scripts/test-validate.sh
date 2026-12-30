@@ -11,7 +11,10 @@
 # at least one non-empty record array),
 # KEY = value settings where a value may not contain '#' (no inline comments),
 # whole-line # comments and blank lines, elseif-aware Lua block counting, level-N Lua long comments/long strings,
-# settings files nested in subdirectories.
+# settings files nested in subdirectories,
+# and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
+# not stop the run, a missing check script is reported RED with exit 1, and every check script in
+# scripts/ appears in its run_check lines.
 set -u
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -310,6 +313,39 @@ fixture 32b emptyweapons
 mkdir -p "$TMP/32b/mods/emptyweapons/records"
 printf '{"weapons":[]}' > "$TMP/32b/mods/emptyweapons/records/x.json"
 check_two 32a 0 '^OK$' 32b 1 '^FAIL emptyweapons:.*no non-empty array of record objects$'
+
+# ---- cases 33-36: scripts/test.sh, the harness CI runs ----
+# Guard: test.sh runs this file, so every test.sh below is invoked with
+# KENSHIMOD_NO_SELFTEST=1, which makes this file skip these cases and stop the recursion.
+if [ "${KENSHIMOD_NO_SELFTEST:-0}" != "1" ]; then
+  repo_copy() { mkdir -p "$TMP/$1"; cp -r "$SCRIPT_DIR" "$TMP/$1/scripts"; cp -r "$SCRIPT_DIR/../mods" "$TMP/$1/mods"; }
+  run_test_sh() { OUT=$(cd "${2:-$TMP/$1}" && KENSHIMOD_NO_SELFTEST=1 bash "$TMP/$1/scripts/test.sh"); CODE=$?; }
+
+  # 33. a clean repo copy run from OUTSIDE the repo root still runs all four checks
+  repo_copy 33; run_test_sh 33 /tmp; check 33 0 '^4 checks, 4 green$'
+
+  # 34a/34b. one bad settings line: validate.sh is RED, the other three still run, exit 1
+  repo_copy 34
+  mkdir -p "$TMP/34/mods/broken"
+  printf '' > "$TMP/34/mods/broken/broken.mod"
+  printf 'KEY=value # inline comment\n' > "$TMP/34/mods/broken/broken_settings.txt"
+  run_test_sh 34
+  check 34a 1 '^4 checks, 3 green$'
+  check 34b 1 '^FAILED: ./scripts/validate\.sh$'
+
+  # 35. a check script that is missing is reported RED, not silently skipped
+  repo_copy 35; rm "$TMP/35/scripts/test-records.py"; run_test_sh 35
+  check 35 1 '^RED ./scripts/test-records\.py'
+
+  # 36. nothing in scripts/ escapes the harness: test.sh runs every check script it holds
+  missing=""
+  for f in "$SCRIPT_DIR"/*.sh "$SCRIPT_DIR"/*.py; do
+    s=$(basename "$f"); [ "$s" = "test.sh" ] && continue
+    grep -q "run_check ./scripts/$s" "$SCRIPT_DIR/test.sh" || missing="$missing $s"
+  done
+  if [ -z "$missing" ]; then echo "PASS 36"; pass=$((pass + 1))
+  else echo "FAIL 36: test.sh never runs:$missing"; fail=$((fail + 1)); fi
+fi
 
 echo "-----"
 echo "$pass passed, $fail failed"

@@ -67,15 +67,16 @@ Modding guides in this repo (absolute, so they resolve from any cwd):
 
 `test.sh` cds to the repo root, runs all four in that order, prints a per-check
 `GREEN`/`RED` line and a `4 checks, 4 green` summary, and exits 1 if any check
-fails; the GitHub Actions workflow runs it on every push and pull request.
+fails; the GitHub Actions workflow runs it on every push and pull request, and
+`test-validate.sh` cases 33–36 pin this behaviour.
 `validate.sh` checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
 `records/*.json`; settings files are only blank lines, whole-line `#` comments,
 or `KEY = value` lines with no `#` in the value; every non-empty Lua file has
 balanced `end`/`then`/`do` blocks.
 
 `test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
-with cwd there, and prints `PASS`/`FAIL` per case. All 32 cases pass and pin the
-validator's behaviour (records validation — the top level must be an object, at least
+with cwd there, and prints `PASS`/`FAIL` per case. All 36 cases — 37 assertions, since
+34 is the pair 34a/34b — pass and pin the validator's behaviour (records validation — the top level must be an object, at least
 one array must be non-empty, every element an object with non-empty `name` and
 `string_id`, and a `weapons` array additionally needs `scrap`/`bench`/`skill`, an integer
 `scrap_count >= 1` and numeric `cut_mult`/`blunt_mult`/`reach`/`weight_kg`/value —

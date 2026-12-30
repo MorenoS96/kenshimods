@@ -148,5 +148,12 @@
   (`[{"name":"x","string_id":"y"}]`) is the separate top-level-array case.
 - Each new fixture carries only a `records/*.json` (no `.mod`, no Lua, no settings), so the
   verdict can only come from the records rule.
-- `scripts/test.sh` still has no test of its own; it remains the named follow-up in
-  `docs/plans/repo-test-harness.md` rather than being bundled into this step.
+- `scripts/test.sh` now has a fixture suite of its own: cases 33–36 of `scripts/test-validate.sh`
+  (this job), closing the follow-up named in `docs/plans/repo-test-harness.md`.
+- Case 34 uses a separate `mods/broken/` directory instead of editing the Beastforge settings
+  file: editing the real settings file makes three checks red and turns `FAILED:` into a list,
+  which weakens the assertion.
+- Case 34 counts as two assertions (34a and 34b), so the suite reads `37 passed` for 36 case
+  numbers, following the 15a/15b, 18a/18b and 24a/24b precedent.
+- `test.sh` is pinned, not changed: a missing check script already reports RED with exit 1
+  (pinned by case 35), and `validate.sh` stays cwd-dependent so the existing fixtures keep working.
