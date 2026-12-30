@@ -39,8 +39,8 @@ $ printf 'local s = [[ an end here\nprint(1)\n' > x.lua
 FAIL m: mods/m/scripts/init/x.lua block keywords unbalanced (opens=0 ends=1)   -> exit 1
 ```
 
-`lupa` 2.9 (Lua 5.1) on the same four snippets confirms they are syntax errors, not merely
-ugly code:
+`lupa` 2.9 (Lua 5.1) on those four snippets, plus the raw-newline case checked by the scanner,
+confirms they are syntax errors, not merely ugly code:
 
 ```
 local s = "an end here\n                      -> unfinished string near '"an end here'
@@ -74,8 +74,9 @@ are stripped, and a genuinely missing `end` next to them still FAILs (cases 22, 
 ./scripts/test.sh              -> 4 checks, 4 green                        exit 0
 ```
 
-`test-validate.sh` prints `PASS 1` … `PASS 40a + 40b`: 40 case numbers, 41 assertions (34a/34b,
-38a/38b and 40a/40b each count as one), up from 36/37. With the recursion guard
+`test-validate.sh` prints `PASS 1` … `PASS 40a + 40b`: 40 case numbers, 41 assertions — case 34 is
+two separate `check` calls and prints two lines (`PASS 34a`, `PASS 34b`), while the 38a/38b and
+40a/40b pairs each print one `check_two` line, up from 36/37. With the recursion guard
 `KENSHIMOD_NO_SELFTEST=1` — the same guard case 33 uses for nested `test.sh` runs — the suite
 prints `36 passed, 0 failed`. `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
 (143 lines) stays `OK` under the scanner, so the gate does not reject the only real mod.

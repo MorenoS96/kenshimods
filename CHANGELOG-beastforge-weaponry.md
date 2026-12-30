@@ -47,8 +47,10 @@ Repo-wide harness changes are recorded here because this is the repo's only chan
     check Lua syntax inside the code; the upgrade path is compiling every file with `lupa` in
     `scripts/test-lua-settings.py` or running `luac -p`.
 - **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0; `./scripts/test-validate.sh`
-  → `41 passed, 0 failed`, exit 0 — 40 case numbers, 41 assertions (34a/34b, 38a/38b and 40a/40b
-  each count as one, following the 15a/15b, 18a/18b, 24a/24b and 27a/27b precedent), up from 36/37.
+  → `41 passed, 0 failed`, exit 0 — 40 case numbers, 41 assertions: case 34 is two separate `check`
+  calls and prints two lines (`PASS 34a`, `PASS 34b`), while the 38a/38b and 40a/40b pairs each print
+  one `check_two` line, as 15a/15b, 18a/18b, 24a/24b, 27a/27b, 29a/29b and 32a/32b already do.
+  Up from 36/37.
   Inner runs of `test-validate.sh` (guard `KENSHIMOD_NO_SELFTEST=1`, cases 33–36 skipped) print
   `36 passed, 0 failed`. `./scripts/validate.sh` on the real repo prints `OK`, exit 0: the 143-line
   `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua` stays clean under the scanner.
@@ -85,8 +87,9 @@ Repo-wide harness changes are recorded here because this is the repo's only chan
   with `KENSHIMOD_NO_SELFTEST=1`; with the guard set the file skips cases 33–36 and inner runs
   print `32 passed, 0 failed` — observed in the verification run.
 - **Verification**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0; `./scripts/test-validate.sh`
-  → `37 passed, 0 failed`, exit 0 — 36 case numbers, 37 assertions (34a/34b, following the
-  15a/15b, 18a/18b and 24a/24b precedent). Suite time rises from about 1 s to about 4.9 s
+  → `37 passed, 0 failed`, exit 0 — 36 case numbers, 37 assertions: case 34 prints two lines
+  (34a and 34b), while the 15a/15b, 18a/18b, 24a/24b, 27a/27b, 29a/29b and 32a/32b pairs each print
+  one. Suite time rises from about 1 s to about 4.9 s
   because three full four-check runs are nested inside; CI is unaffected in practice.
 
 ## 0.8 — validate.sh's records rules are pinned by fixtures 25–32 (2026-12-29)

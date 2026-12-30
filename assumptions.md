@@ -180,3 +180,8 @@
   (40a/40b) also landed; the plan's expected 39/40 is superseded by the actual run.
 - This step changed no scripts: `./scripts/test.sh` was re-run afterwards and printed
   `4 checks, 4 green` with exit 0.
+- Assertion counting follows the suite's own output: a `check_two` pair prints one `PASS` line, so
+  38a/38b and 40a/40b count as one assertion each, while case 34 is two `check` calls and counts as
+  two — hence 40 case numbers, 41 assertions. The CHANGELOG 0.9 entry now states it the same way.
+- The plan record's lupa block lists five snippets (the four failing files plus the raw-newline
+  case), so its wording says "those four snippets, plus the raw-newline case" rather than "the same four".
