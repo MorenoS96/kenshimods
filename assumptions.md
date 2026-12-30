@@ -157,3 +157,26 @@
   numbers, following the 15a/15b, 18a/18b and 24a/24b precedent.
 - `test.sh` is pinned, not changed: a missing check script already reports RED with exit 1
   (pinned by case 35), and `validate.sh` stays cwd-dependent so the existing fixtures keep working.
+
+## Docs step: recording the validate.sh Lua literal fix
+
+- The scanner lives in `validate.sh`'s existing `python3` heredoc rather than adding `lupa` to
+  the gate: the gate is stdlib-only by design and CI installs `lupa` best-effort, so a
+  `lupa`-based check would need a second code path. Full syntax checking stays in
+  `scripts/test-lua-settings.py`, where the dependency is optional.
+- A raw newline ends a short Lua string — verified with `lupa` 2.9 (`local s = "a\nb"` gives
+  `unfinished string near '"a'`), so the scanner stops at the newline. The older note in
+  `docs/plans/validate-lua-long-comments.md` ("Lua allows literal newlines inside `"..."`") is
+  wrong and the new plan record says so.
+- Exactly one error per file: the scanner returns at the first unfinished literal and the heredoc
+  exits before the block count, so a broken quote never also prints `block keywords unbalanced`.
+- Fixture cases 37, 38a/38b, 39 (and the 40a/40b level-0 pair) landed in the same commit as the
+  scanner, so `./scripts/test.sh` was never red on the branch.
+- The `scripts/test-records.py` bench-mesh check is deliberately out of scope: the six Beastforge
+  bench meshes only resolve in the Workshop download (id 3282759164), not under the game's `mods/`
+  folder, so wiring them up is a separate later job.
+- The counts in AGENTS.md, README.md and CHANGELOG 0.10 are the ones measured on this branch:
+  `41 passed, 0 failed` — 40 case numbers, 41 assertions — because the level-0 long-string case
+  (40a/40b) also landed; the plan's expected 39/40 is superseded by the actual run.
+- This step changed no scripts: `./scripts/test.sh` was re-run afterwards and printed
+  `4 checks, 4 green` with exit 0.

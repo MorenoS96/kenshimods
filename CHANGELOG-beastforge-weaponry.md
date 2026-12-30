@@ -1,5 +1,66 @@
 # Changelog — Beastforge Weaponry
 
+## 0.10 — validate.sh catches unfinished Lua literals (2026-12-30)
+
+Repo-wide harness changes are recorded here because this is the repo's only changelog
+(precedent: the 0.6 and 0.9 entries).
+
+- **The gap**: `scripts/validate.sh`'s Lua check stripped comments and string literals with one
+  regex and then counted block keywords. A regex cannot tell a closed literal from an unclosed
+  one, so a file whose quote or `--[[` never closed was either blessed as valid Lua or blamed on
+  the wrong thing. Reproduced on this machine in a throwaway tree with `mods/m/scripts/init/x.lua`
+  (cwd inside that tree, `bash <repo>/scripts/validate.sh`), and confirmed to be real syntax
+  errors by `lupa` 2.9 (Lua 5.1):
+
+  | `x.lua` contains | before | after | Lua 5.1 (lupa 2.9) says |
+  |---|---|---|---|
+  | `local s = "an end here` | `FAIL m: … block keywords unbalanced (opens=0 ends=1)` — right verdict, wrong reason | `FAIL m: … unfinished string literal at line 1` | `unfinished string near '"a'` |
+  | `--[[ never closed, and an end here` | `OK`, exit 0 — silently accepted | `FAIL m: … unfinished long comment at line 1` | `unfinished long comment near '<eof>'` |
+  | `local s = [=[ open` + `print(1)` | `OK`, exit 0 — silently accepted | `FAIL m: … unfinished long string at line 1` | `unfinished long string near '<eof>'` |
+  | `local s = [[ an end here` + `print(1)` (level 0) | `FAIL m: … block keywords unbalanced (opens=0 ends=1)` — the `end` in "an end here" was counted | `FAIL m: … unfinished long string at line 1` | `unfinished long string near '<eof>'` |
+
+- **A scanner, not a dependency**: the regex strip inside `validate.sh`'s existing `python3`
+  heredoc is replaced by a single left-to-right character scanner (`strip_literals`) that walks the
+  file in the order a Lua lexer reads it — `--[=…][` long comment, `--` line comment, `"…"` / `'…'`
+  short string honouring `\` escapes, `[=…[` long string — and reports the first unfinished literal
+  as `FAIL <mod>: <file> unfinished string literal at line N` / `unfinished long comment at line N`
+  / `unfinished long string at line N`, then skips the block count for that file, so a broken quote
+  never also prints a spurious `block keywords unbalanced`. The block-keyword stack and the
+  repeat/until check are byte-identical, which is why the 36 older cases still pass. `lupa` is not
+  used in the gate: CI installs it best-effort, so a scanner in stdlib keeps the gate dependency-free.
+- **A raw newline ends a short string.** Lua 5.1 (and therefore KenshiLua) rejects literal newlines
+  inside `"..."` — lupa says `unfinished string near '"a'` — so the scanner stops at the newline.
+  This corrects the note in
+  [docs/plans/validate-lua-long-comments.md](docs/plans/validate-lua-long-comments.md) that "Lua
+  allows literal newlines inside `"..."`", which was the reason the old regex tolerated an
+  unterminated quote.
+- **What was pinned** — cases 37, 38a/38b, 39 and 40a/40b in `scripts/test-validate.sh`, all added
+  in the same commit(s) as the scanner so the gate never goes red:
+  - 37: an unterminated short string FAILs with `unfinished string literal at line 1`.
+  - 38a/38b (one `check_two`): an unclosed `--[[` FAILs, and the same text with the closing `]]` is OK — the false-positive guard.
+  - 39: an unterminated `[=[` long string FAILs with `unfinished long string at line 1`.
+  - 40a/40b (one `check_two`): a level-0 `[[ … ]]` long string containing `end` is stripped like a
+    level-1 one (OK), and the same file with the `]]` removed FAILs as an unfinished long string
+    rather than a keyword imbalance.
+  - The `shortcut:` comment above the Lua loop now names the limit that actually remains: the
+    scanner only proves literals are closed and block keywords / repeat-until balance — it does not
+    check Lua syntax inside the code; the upgrade path is compiling every file with `lupa` in
+    `scripts/test-lua-settings.py` or running `luac -p`.
+- **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0; `./scripts/test-validate.sh`
+  → `41 passed, 0 failed`, exit 0 — 40 case numbers, 41 assertions (34a/34b, 38a/38b and 40a/40b
+  each count as one, following the 15a/15b, 18a/18b, 24a/24b and 27a/27b precedent), up from 36/37.
+  Inner runs of `test-validate.sh` (guard `KENSHIMOD_NO_SELFTEST=1`, cases 33–36 skipped) print
+  `36 passed, 0 failed`. `./scripts/validate.sh` on the real repo prints `OK`, exit 0: the 143-line
+  `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua` stays clean under the scanner.
+- See [docs/plans/validate-lua-literals.md](docs/plans/validate-lua-literals.md).
+- **Still TODO, by a human** (unchanged from 0.9): the `beastforge-weaponry.mod` binary in the FCS,
+  and real Beastforge meshes — the records still use vanilla placeholder meshes.
+- **Still TODO, for a later job** (not human-only): `scripts/test-records.py` still skips the six
+  Beastforge bench-mesh paths, because `./mods/BBGoatsBeastforge/Buildings/Meshes/*.mesh` only
+  resolves in the Steam Workshop download (`…/workshop/content/233860/3282759164/`), not under the
+  game's `mods/` folder. Resolving them against that folder is a separate change, deliberately left
+  out of this one.
+
 ## 0.9 — `scripts/test.sh`, the CI gate, now has its own fixtures (2026-12-29)
 
 Repo-wide harness changes are recorded here because this is the repo's only changelog

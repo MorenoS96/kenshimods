@@ -72,15 +72,16 @@ fails; the GitHub Actions workflow runs it on every push and pull request, and
 `validate.sh` checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
 `records/*.json`; settings files are only blank lines, whole-line `#` comments,
 or `KEY = value` lines with no `#` in the value; every non-empty Lua file has
-balanced `end`/`then`/`do` blocks.
+balanced `end`/`then`/`do` blocks and no unfinished string, long-comment or long-string literal.
 
 `test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
-with cwd there, and prints `PASS`/`FAIL` per case. All 36 cases — 37 assertions, since
-34 is the pair 34a/34b — pass and pin the validator's behaviour (records validation — the top level must be an object, at least
+with cwd there, and prints `PASS`/`FAIL` per case. All 40 cases — 41 assertions, since
+34 is the pair 34a/34b (38a/38b and 40a/40b each count as one `check_two`) — pass and pin the validator's behaviour (records validation — the top level must be an object, at least
 one array must be non-empty, every element an object with non-empty `name` and
 `string_id`, and a `weapons` array additionally needs `scrap`/`bench`/`skill`, an integer
 `scrap_count >= 1` and numeric `cut_mult`/`blunt_mult`/`reach`/`weight_kg`/value —
 `KEY = value` settings with `#` comments and blank lines, elseif-aware Lua counting,
-nested settings files).
+unfinished Lua string and long-comment literals (`unfinished string literal at line N`,
+`unfinished long comment at line N`, `unfinished long string at line N`), nested settings files).
 `test-lua-settings.py` runs the Beastforge init script in `lupa` (parsing, clamping,
 the startup report) and prints `SKIP`, exiting 0, when `lupa` is not installed.
