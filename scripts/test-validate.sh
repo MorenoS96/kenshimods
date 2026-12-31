@@ -16,6 +16,7 @@
 # settings files nested in subdirectories,
 # unfinished Lua string and long-comment literals (cases 37-39), level-0 long strings (40a/40b),
 # raw newlines inside short strings (41a/41b),
+# the AGENTS.md brief required in every mod directory (cases 44, 45a/45b),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
 # scripts/ appears in its run_check lines,
@@ -32,8 +33,9 @@ trap 'rm -rf "$TMP"' EXIT
 pass=0
 fail=0
 
-# fixture <case> <modname>  ->  $TMP/<case>/mods/<modname>/
-fixture() { mkdir -p "$TMP/$1/mods/$2"; }
+# fixture <case> <modname> -> $TMP/<case>/mods/<modname>/, plus the AGENTS.md brief that
+# validate.sh now requires (AGENTS.md rule 3), so every fixture models that rule.
+fixture() { mkdir -p "$TMP/$1/mods/$2"; printf 'Fixture mod for case %s.\n' "$1" > "$TMP/$1/mods/$2/AGENTS.md"; }
 
 # repo_copy <case>  ->  $TMP/<case>/ with this repo's scripts/ and mods/ copied in
 repo_copy() { mkdir -p "$TMP/$1"; cp -r "$SCRIPT_DIR" "$TMP/$1/scripts"; cp -r "$SCRIPT_DIR/../mods" "$TMP/$1/mods"; }
@@ -433,6 +435,24 @@ check 42 1 '^FAIL$' 'DoesNotExistTable\.mesh'
 repo_copy 43a
 repo_copy 43b
 check_two 43a 0 '^OK: 8 weapons, 12 benches, 13 settings$' 43b 0 '^OK: 8 weapons, 12 benches, 13 settings$' KENSHI_GAME_DIR=/nonexistent KENSHI_WORKSHOP_DIR=/nonexistent
+
+# ---- cases 44-45: validate.sh requires an AGENTS.md brief in every mod dir (AGENTS.md rule 3) ----
+# 44. records only, no brief at all -> FAIL naming the missing brief
+mkdir -p "$TMP/44/mods/nobrief/records"
+printf '{"weapons":[{"name":"Test blade","string_id":"test_blade","scrap":"iron","bench":"Beakbench","skill":"Smithing","scrap_count":2,"cut_mult":1.2,"blunt_mult":0.5,"reach":1.5,"weight_kg":3,"value":100}]}' > "$TMP/44/mods/nobrief/records/weapons.json"
+run_validate 44
+check 44 1 '^FAIL nobrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$'
+
+# 45a/45b. a one-line brief passes; a zero-byte AGENTS.md is not a brief
+fixture 45a withbrief
+printf 'A fixture mod with a brief.\n' > "$TMP/45a/mods/withbrief/AGENTS.md"
+mkdir -p "$TMP/45a/mods/withbrief/records"
+printf '{"weapons":[{"name":"Test blade","string_id":"test_blade","scrap":"iron","bench":"Beakbench","skill":"Smithing","scrap_count":2,"cut_mult":1.2,"blunt_mult":0.5,"reach":1.5,"weight_kg":3,"value":100}]}' > "$TMP/45a/mods/withbrief/records/weapons.json"
+mkdir -p "$TMP/45b/mods/emptybrief/records"
+printf '{"weapons":[{"name":"Test blade","string_id":"test_blade","scrap":"iron","bench":"Beakbench","skill":"Smithing","scrap_count":2,"cut_mult":1.2,"blunt_mult":0.5,"reach":1.5,"weight_kg":3,"value":100}]}' > "$TMP/45b/mods/emptybrief/records/weapons.json"
+: > "$TMP/45b/mods/emptybrief/AGENTS.md"
+RUNNER=run_validate
+check_two 45a 0 '^OK$' 45b 1 '^FAIL emptybrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

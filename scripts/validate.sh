@@ -13,6 +13,11 @@ for dir in mods/*/; do
     echo "FAIL $name: needs a .mod file, scripts/init/*.lua or records/*.json"; fail=1
   fi
 
+  # AGENTS.md rule 3: every mod directory carries a brief describing the idea.
+  if [ ! -s "$dir"AGENTS.md ]; then
+    echo "FAIL $name: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)"; fail=1
+  fi
+
   # settings files anywhere under the mod dir, not just at its root. A line is blank, a
   # whole-line # comment, or KEY = value, and the value may not contain '#' - the in-game
   # reader takes everything after '=' as the value, so an inline comment is unparsable.
