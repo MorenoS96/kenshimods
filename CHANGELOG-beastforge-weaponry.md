@@ -1,5 +1,69 @@
 # Changelog — Beastforge Weaponry
 
+## 0.12 — validate.sh now requires a brief in every mod directory (2026-12-31)
+
+Repo-wide harness changes are recorded here because this is the repo's only changelog
+(precedent: the 0.6, 0.9, 0.10 and 0.11 entries).
+
+- **The gap**: AGENTS.md rule 3 says "Every mod directory must have a `AGENTS.md` brief
+  describing the idea", but `scripts/validate.sh` — the structure gate that `scripts/test.sh`
+  and CI run on every push and pull request — never looked for it, so a mod could merge with
+  no brief at all. Reproduced on this machine with the validator as of commit `9795e6f`, in a
+  throwaway tree holding one mod dir with nothing but a valid `records/weapons.json`:
+
+  ```
+  $ cd /tmp/brief-gap && bash /tmp/pre-fix-validate.sh
+  OK
+  exit=0
+  ```
+
+- **Red first**: cases 44 and 45a/45b were written into `scripts/test-validate.sh` before the
+  gate, and against the unpatched `validate.sh` they failed, together with 33/34a/34b (those
+  cases run a copy of this repo through `validate.sh`, which had no brief to find). Re-measured
+  here by copying the branch to `/tmp/red-proof` and checking out `scripts/validate.sh` at
+  `9795e6f` inside that copy while keeping the new cases:
+
+  ```
+  FAIL 44: expected exit 1 matching '^FAIL nobrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$', got exit 0: OK
+  FAIL 45a/45b: got 0/OK and 0/OK
+  -----
+  41 passed, 5 failed
+  ```
+
+- **What was pinned** — cases 44 and the 45a/45b pair:
+  - 44: `mods/nobrief/` with a valid `records/weapons.json` and no `AGENTS.md` FAILs with
+    `FAIL nobrief: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)`.
+  - 45a/45b (one `check_two`): a one-line `AGENTS.md` is a brief and the mod is `OK`; a
+    zero-byte `AGENTS.md` is not a brief and FAILs the same way — the non-empty guard is what
+    makes rule 3 mean something.
+  `fixture()` now writes a one-line brief (`printf 'Fixture mod for case %s.\n'`) into every
+  fixture mod dir, which is what keeps the 44 older assertions green: `validate.sh` iterates
+  every `mods/*/`, so without it the 44 fixture-built mod dirs (cases 1–19, 22–32 and 37–41)
+  would all turn red. Cases 44 and 45b deliberately
+  bypass `fixture()` with plain `mkdir` so they have no brief, and `RUNNER` is reset to
+  `run_validate` before 45a/45b because case 42 leaves it pointing at `run_records`.
+- **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0;
+  `./scripts/test-validate.sh` → `46 passed, 0 failed`, exit 0 — 45 case numbers, 46 assertions
+  (case 34 still prints `PASS 34a` and `PASS 34b` as two `check` calls; 15a/15b, 18a/18b,
+  24a/24b, 27a/27b, 29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b and 43a/43b each print one
+  `check_two` line), up from 43/44 in 0.11. `KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh`
+  prints `41 passed, 0 failed` (was 39). The gate bites on the real repo:
+
+  ```
+  $ cp mods/beastforge-weaponry/AGENTS.md /tmp/brief-backup && rm mods/beastforge-weaponry/AGENTS.md
+  $ bash scripts/validate.sh; echo $?   # run in a copy of the repo, brief restored afterwards
+  FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)
+  exit=1
+  ```
+
+  (brief restored; `./scripts/validate.sh` then prints `OK`, exit 0). Suite time: `test-validate.sh`
+  measured 7.16 s / 7.54 s / 7.55 s before the gate and 8.08 s / 8.08 s / 8.10 s after — the three
+  extra `validate.sh` fixture runs cost about a second; `./scripts/test.sh` timed 7.2–7.8 s before
+  and 6.7–8.3 s after, on a noisy machine.
+- See [docs/plans/mod-brief-gate.md](docs/plans/mod-brief-gate.md).
+- **Still TODO, by a human** (unchanged from 0.10): the `beastforge-weaponry.mod` binary in the FCS,
+  and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.11 — test-records.py checks the Beastforge bench meshes (2026-12-31)
 
 Repo-wide harness changes are recorded here because this is the repo's only changelog

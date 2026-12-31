@@ -131,5 +131,10 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
                                # prints SKIP and exits 0 if lupa is not installed
 ```
 
+`validate.sh` also requires this directory to carry its `AGENTS.md` brief (AGENTS.md rule 3,
+enforced as of 0.12 and pinned by `test-validate.sh` cases 44 and 45a/45b): delete it and the
+gate prints `FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)`
+and exits 1. A `README.md` on its own does not count — rule 3 names `AGENTS.md`.
+
 Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)
 (at the repo root, per the docs/mod-workflow.md layout convention).
