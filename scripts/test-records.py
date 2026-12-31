@@ -3,7 +3,9 @@
 
 No Kenshi or FCS here, so the JSON records are the deliverable: this makes sure
 they parse, every weapon has the fields an FCS item record needs, the scrap
-counts still match the seed, every weapon's bench exists in records/benches.json,
+counts still match the seed, each weapon's scrap item and bench belong to its animal (see
+ANIMAL_RECORDS), every weapon's bench exists in records/benches.json and every animal has its
+standalone fallback bench there,
 the settings file only contains declared tunables in their clamped ranges, the
 init Lua reads exactly the keys the settings file defines, and every weapon's
 placeholder mesh and every standalone bench mesh is a real file in the installed
@@ -28,7 +30,17 @@ SEED_SCRAPS = {
     "Shell Mace": 3,
     "Leviathan Greatsword": 8,
 }
-ANIMALS = {"bone dog", "beak thing", "garru", "skimmer", "swamp turtle", "leviathan"}
+# Exact Beastforge names: <Token> Scraps, <Token> Armour Crafting Bench (the bench the
+# weapons are crafted on when Beastforge is installed) and the mod's own standalone fallback
+# bench. Note swamp turtle is "Turtle" in Beastforge's bench names.
+ANIMAL_RECORDS = {
+    "bone dog": ("Bonedog Scraps", "Bonedog Armour Crafting Bench", "Bonedog Weapon Crafting Bench"),
+    "beak thing": ("Beakthing Scraps", "Beakthing Armour Crafting Bench", "Beakthing Weapon Crafting Bench"),
+    "garru": ("Garru Scraps", "Garru Armour Crafting Bench", "Garru Weapon Crafting Bench"),
+    "skimmer": ("Skimmer Scraps", "Skimmer Armour Crafting Bench", "Skimmer Weapon Crafting Bench"),
+    "swamp turtle": ("Swamp Turtle Scraps", "Turtle Armour Crafting Bench", "Turtle Weapon Crafting Bench"),
+    "leviathan": ("Leviathan Scraps", "Leviathan Armour Crafting Bench", "Leviathan Weapon Crafting Bench"),
+}
 WEAPON_FIELDS = ("name", "string_id", "animal", "scrap", "scrap_count", "tier",
                  "bench", "skill", "class", "cut_mult", "blunt_mult", "reach",
                  "weight_kg", "value", "mesh")
@@ -84,10 +96,13 @@ for w in weapons:
     check(1 <= w.get("weight_kg", 0) <= 40, f"{name}: {w.get('weight_kg')} kg is not a realistic weapon weight")
     check(10 <= w.get("reach", 0) <= 35, f"{name}: reach {w.get('reach')} looks wrong")
     check(w.get("value", 0) > 0, f"{name}: value must be positive")
-    check(w.get("animal") in ANIMALS, f"{name}: unknown animal {w.get('animal')}")
+    check(w.get("animal") in ANIMAL_RECORDS, f"{name}: unknown animal {w.get('animal')}")
+    scrap, bench, _ = ANIMAL_RECORDS.get(w.get("animal"), ("", "", ""))
+    check(w.get("scrap") == scrap, f"{name}: animal {w.get('animal')} uses {w.get('scrap')}, expected {scrap}")
+    check(w.get("bench") == bench, f"{name}: animal {w.get('animal')} benches at {w.get('bench')}, expected {bench}")
     check(w.get("mesh", "").lower().endswith(".mesh"), f"{name}: mesh is not a .mesh path")
 
-check({w["animal"] for w in weapons} == ANIMALS, "weapon animals do not cover all six animals")
+check({w["animal"] for w in weapons} == set(ANIMAL_RECORDS), "weapon animals do not cover all six animals")
 endgame = [w["name"] for w in weapons if w.get("tier") == "endgame"]
 check(len(endgame) == 1 and endgame[0] == "Leviathan Greatsword",
       f"expected exactly one endgame weapon, the Leviathan Greatsword, got {endgame}")
@@ -117,6 +132,8 @@ for b in benches:
     bench_names.add(b["name"])
 check(all(w["bench"] in bench_names for w in weapons),
       "some weapon points at a bench that is not in records/benches.json")
+for animal, (_, _, fallback) in ANIMAL_RECORDS.items():
+    check(fallback in bench_names, f"no standalone fallback bench {fallback} for {animal}")
 
 if os.path.isdir(GAME) or os.path.isdir(WORKSHOP):
     for b in benches:
