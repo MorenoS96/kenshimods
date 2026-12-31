@@ -236,3 +236,16 @@
   throwaway tree (`/tmp/brief-gap`), so nothing in the repo was broken to demonstrate it.
 - No Kenshi, FCS or Lua runtime was needed: the gate is bash and coreutils. The
   `beastforge-weaponry.mod` binary and real meshes remain human steps (AGENTS.md rule 2).
+
+## Review fix: pinning the two unpinned animal rules (cases 54-55)
+
+- Resolved (auto): the fix lands only in `scripts/test-validate.sh`. Both findings are about
+  assertions in `scripts/test-records.py` that no fixture exercised, so the code stays as written
+  and the missing fixtures are added; deleting either assertion now makes the suite red.
+- Resolved (auto): case 55 renames the fallback bench instead of deleting it, so the bench count
+  stays 12 and only the fallback lookup can fail. Deleting it would still be caught by the
+  `len(benches) == 12` check and would not pin the new message.
+- Resolved (auto): the stale "All 45 case numbers - 46 assertions" in AGENTS.md and the open
+  quoting question in docs/plans/settings-grammar-consistency.md were flagged as non-blocking and
+  outside this step's file list, so they are left for the next docs step; case 46 already proves
+  `DAMAGE_SCALE = "1.50"` parses and stays in range.

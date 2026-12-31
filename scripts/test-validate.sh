@@ -23,9 +23,10 @@
 # and scripts/test-records.py's bench-mesh resolution (cases 42, 43a/43b): a bench mesh that
 # points at the Beastforge Workshop download FAILs when that mesh is missing, real records pass,
 # and the whole mesh check is skipped silently when neither Kenshi nor the Workshop tree exists,
-# and scripts/test-records.py's record-consistency rules (cases 46-53): quoted settings values,
+# and scripts/test-records.py's record-consistency rules (cases 46-55): quoted settings values,
 # settings keys the init Lua does not read, settings ranges, duplicate string_id, a weapon whose
-# bench is not in benches.json, a zero-count build cost, and the animal/bench pairing.
+# bench is not in benches.json, a zero-count build cost, the animal/bench pairing, a weapon's
+# scrap item belonging to its animal, and every animal's standalone fallback bench existing.
 set -u
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -514,6 +515,20 @@ repo_copy 53a
 sed -i '/"name": "Bone Club"/,/}/s/"bench": "Bonedog Armour Crafting Bench"/"bench": "Beakthing Armour Crafting Bench"/' "$TMP/53a/mods/beastforge-weaponry/records/weapons.json"
 repo_copy 53b
 check_two 53a 1 'Bone Club: animal bone dog benches at Beakthing Armour Crafting Bench, expected Bonedog Armour Crafting Bench' 53b 0 '^OK: 8 weapons, 12 benches, 13 settings$' "${NO_KENSHI[@]}"
+
+# 54. a weapon made from another animal's scrap FAILs, naming the weapon, the animal and both
+# scrap items (53 only pins the bench half of the animal pairing).
+repo_copy 54
+sed -i '/"name": "Bone Club"/,/}/s/"scrap": "Bonedog Scraps"/"scrap": "Beakthing Scraps"/' "$TMP/54/mods/beastforge-weaponry/records/weapons.json"
+run_records 54 "${NO_KENSHI[@]}"
+check 54 1 'Bone Club: animal bone dog uses Beakthing Scraps, expected Bonedog Scraps'
+
+# 55. renaming an animal's standalone fallback bench leaves 12 benches, so only the fallback
+# lookup can catch it: the message names the bench and the animal that lost it.
+repo_copy 55
+sed -i 's/"name": "Turtle Weapon Crafting Bench"/"name": "Turtle Workshop Bench"/' "$TMP/55/mods/beastforge-weaponry/records/benches.json"
+run_records 55 "${NO_KENSHI[@]}"
+check 55 1 'no standalone fallback bench Turtle Weapon Crafting Bench for swamp turtle'
 
 echo "-----"
 echo "$pass passed, $fail failed"
