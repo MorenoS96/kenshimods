@@ -120,11 +120,12 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
 ./scripts/test-records.py    # records complete, scrap counts match the seed,
                              # each weapon's bench exists in records/benches.json,
                              # the settings keys match the keys the init Lua reads,
-                             # and every weapon's placeholder mesh and every
-                             # standalone bench mesh exists in the installed game
-                             # (skipped if the game is not installed; the six armour
-                             # benches point at the Workshop Beastforge mod folder and
-                             # are not checked)
+                             # and weapon and bench meshes are checked against the game
+                             # install; ./mods/<mod>/... paths are also resolved against the
+                             # Steam Workshop download, so the six armour benches are checked
+                             # against the Beastforge download (id 3282759164) and the whole
+                             # mesh check is skipped when neither the game install nor that
+                             # download is present
 ./scripts/test-lua-settings.py # runs scripts/init/beastforge-weaponry.lua in lupa:
                                # settings parsing, clamping and the startup report;
                                # prints SKIP and exits 0 if lupa is not installed

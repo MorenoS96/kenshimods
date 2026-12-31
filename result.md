@@ -1,65 +1,71 @@
-# result — `scripts/test-records.py` now resolves the six Beastforge armour-bench meshes (fixtures 42, 43a/43b)
+# result — docs step: recording the bench-mesh fix (CHANGELOG 0.11)
 
-Files touched: `scripts/test-validate.sh`, `scripts/test-records.py`. Nothing else
-(`validate.sh`, `test.sh`, `test-lua-settings.py`, `mods/**`, docs) was changed.
+Files touched: `CHANGELOG-beastforge-weaponry.md`, `README.md`, `AGENTS.md`,
+`mods/beastforge-weaponry/README.md`, `assumptions.md`, `result.md`,
+`docs/plans/beastforge-bench-mesh-resolution.md`, `docs/plans/validate-lua-literals.md`.
+Nothing under `scripts/`, `.github/`, `mods/**/records/`, any settings file or any `.lua`
+was changed — this step is documentation only.
 
-## What changed
+## Which step this is, and why it was the logical next one
 
-`test-records.py` used to `continue` past every bench whose mesh starts with
-`./mods/BBGoatsBeastforge/`, so six of the twelve bench meshes were never checked.
-Now both mesh loops use one helper, `mesh_paths(mesh)`, which normalises `\` to `/`,
-`normpath`s the path and yields:
+`docs/plans/beastforge-bench-mesh-resolution.md` splits the job in two. Subtask 1 (already merged
+on this branch, commit `431972d`) wrote fixtures 42 and 43a/43b first, showed them red, then
+implemented the resolver in `scripts/test-records.py`. Subtask 2 is this one: record the fix where
+the repo keeps its record — the changelog, the two READMEs, AGENTS.md, the plan notes, assumptions
+and this file. It is sequenced after 1 because it quotes 1's real terminal output.
 
-1. `<GAME>/<path>` — the game install root, and
-2. `<WORKSHOP>/<id>/<rest>` — for a `mods/<name>/...` path whose `<name>` is in
-   `WORKSHOP_MODS = {"BBGoatsBeastforge": "3282759164"}`.
+Why this was the step to take at all: the repo's remaining roadmap is almost entirely human work.
+`CHANGELOG-beastforge-weaponry.md` §0.10 listed exactly one "Still TODO, for a later job (not
+human-only)" item — `test-records.py` skipping the six Beastforge bench meshes — and
+`docs/plans/validate-lua-literals.md` had the same paragraph under "Follow-up for a later job".
+Everything else in those two files, and in the mod README, is FCS/asset work: build the
+`beastforge-weaponry.mod` binary in the FCS and supply real meshes instead of vanilla placeholders.
+The FCS is a Windows GUI app under Proton and there is no Lua interpreter here (AGENTS.md rule 2),
+so those stay with a human. Closing the bench-mesh gap is the only agent-doable item left, and
+subtask 1 closed it; this step makes the record match the code.
 
-A root that is not a directory yields no candidate for that root; the loops run when
-*either* root exists, and the check is `not paths or any(os.path.isfile(p) for p in paths)`,
-so a mesh is good if it resolves in the game install **or** in the Workshop download.
-`GAME` and `WORKSHOP` are overridable with `KENSHI_GAME_DIR` / `KENSHI_WORKSHOP_DIR`
-(defaults are the absolute paths in AGENTS.md). The weapon loop keeps its behaviour:
-weapon meshes are vanilla `data/...` paths, so they get exactly the game-root candidate
-they had before.
+## The bug, reproduced (not read from the code)
 
-## Step 1 — fixtures first, red
+Before the fix, `test-records.py` did `if b["mesh"].startswith("./mods/BBGoatsBeastforge"): continue`
+inside the bench loop, so six of the twelve benches were never stat'd. Their meshes live in the Steam
+Workshop download (`~/.local/share/Steam/steamapps/workshop/content/233860/3282759164/Buildings/Meshes/`),
+not under the game's `mods/` folder — the game install's `mods/` contains only `automatic-gates/`
+and `readme.txt`.
 
-`repo_copy` was moved out of the `KENSHIMOD_NO_SELFTEST` guard (cases 42/43 never call
-`test.sh`, so no recursion), `run_records <case> [ENV=VAL ...]` was added next to
-`run_validate`, `check` gained an optional fourth regex argument, `check_two` gained
-optional `ENV=VAL` arguments for case B, and a `RUNNER` global selects the runner.
-Header comment updated.
-
-Run against the **unfixed** `test-records.py`:
+Run against the code as of commit `75e46e9`, on a copy of the repo next to a copy of the Workshop
+tree with `Garrutable.mesh` removed, and with the bench record pointing at a mesh that exists
+ nowhere:
 
 ```
-$ bash scripts/test-validate.sh
-…
-PASS 41a + 41b
+$ sed -i 's/Garrutable\.mesh/DoesNotExistTable.mesh' mods/beastforge-weaponry/records/benches.json
+$ KENSHI_WORKSHOP_DIR=/tmp/bf-proof/workshop/233860 python3 scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+exit=0
+```
+
+The same tree with the resolver on this branch:
+
+```
+$ KENSHI_WORKSHOP_DIR=/tmp/bf-proof/workshop/233860 python3 scripts/test-records.py
+FAIL
+  bench Garru Armour Crafting Bench: mesh ./mods/BBGoatsBeastforge/Buildings/Meshes/DoesNotExistTable.mesh is not in the game install or the Beastforge Workshop download
+exit=1
+```
+
+Subtask 1 pinned this with fixtures, written red first:
+
+```
+$ bash scripts/test-validate.sh          # against the unfixed test-records.py
 FAIL 42: expected exit 1 matching /^FAIL$/, got exit 0: OK: 8 weapons, 12 benches, 13 settings
-PASS 43a + 43b
------
+…
 40 passed, 4 failed
 exit=1
 ```
 
-Case 42 is red (the old code exits 0 — the skip). The other three failures are 33, 34a,
-34b: each of those runs `test.sh` against a repo copy that now contains the red fixture
-42, exactly as the earlier validate-literal rounds did. All four go green once the
-resolver lands.
-
-## Step 3 — verification (real output, after the fix)
+## Checks run on this branch (after the docs edits)
 
 ```
-$ bash scripts/test-validate.sh
-PASS 42
-PASS 43a + 43b
------
-44 passed, 0 failed
-exit=0              # 43 case numbers, 44 PASS assertions
-
 $ ./scripts/test.sh
-…
 GREEN ./scripts/validate.sh
 GREEN ./scripts/test-validate.sh
 GREEN ./scripts/test-records.py
@@ -68,73 +74,57 @@ GREEN ./scripts/test-lua-settings.py
 4 checks, 4 green
 exit=0
 
+$ ./scripts/test-validate.sh
+PASS 1
+…
+PASS 41a + 41b
+PASS 42
+PASS 43a + 43b
+-----
+44 passed, 0 failed
+exit=0              # 43 case numbers, 44 PASS lines
+
 $ python3 scripts/test-records.py
 OK: 8 weapons, 12 benches, 13 settings
-exit=0              # still green with the real game and the real Workshop download
+exit=0              # all six Beastforge meshes stat'd from the real Workshop download
+
+$ KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh
+39 passed, 0 failed
 ```
 
-## The new check is real, not a rubber stamp
+The counts written into README.md, AGENTS.md, CHANGELOG 0.11 and the plan note are these measured
+numbers: 43 case numbers / 44 assertions (case 34 prints two `check` lines; the 15a/15b, 18a/18b,
+24a/24b, 27a/27b, 29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b and 43a/43b pairs each print one
+`check_two` line), up from 41/42.
 
-Same machine, default roots, Workshop tree copied to `/tmp/bf-proof/workshop/233860`
-with one mesh removed:
+## What the docs now say
 
-```
-$ rm /tmp/bf-proof/workshop/233860/3282759164/Buildings/Meshes/LeviathanBench.mesh
-$ KENSHI_WORKSHOP_DIR=/tmp/bf-proof/workshop/233860 python3 scripts/test-records.py
-FAIL
-  bench Leviathan Armour Crafting Bench: mesh ./mods/BBGoatsBeastforge/Buildings/Meshes/LeviathanBench.mesh is not in the game install or the Beastforge Workshop download
-exit=1
+- **CHANGELOG 0.11** (new entry at the top): the gap, the before/after reproduction above, the
+  resolver (`mesh_paths()` yields the game root plus `<WORKSHOP>/<id>/<rest>` for a
+  `mods/<name>/…` path in `WORKSHOP_MODS`), the hardcoded Workshop id, the `KENSHI_GAME_DIR` /
+  `KENSHI_WORKSHOP_DIR` overrides, the silent skip when neither tree exists, and fixtures 42 and
+  43a/43b. The 0.10 entry's "Still TODO, for a later job (not human-only)" bullet now says it is
+  done in 0.11; the human-only TODO bullets (the `.mod` binary, real meshes) are unchanged.
+- **README.md / AGENTS.md**: 43 case numbers / 44 assertions; `test-validate.sh` is described as
+  pinning `validate.sh`, `test.sh` (cases 33–36) and `test-records.py`'s mesh resolution (42,
+  43a/43b); the mesh check is described as "weapon and bench meshes are checked against the game
+  install, and `./mods/<mod>/...` paths are also resolved against the Steam Workshop download; the
+  whole check is skipped when neither tree is present".
+- **mods/beastforge-weaponry/README.md**: the Checks block no longer says the six armour benches
+  "point at the Workshop Beastforge mod folder and are not checked"; they are checked against the
+  Workshop download (id 3282759164) and skipped when it is absent.
+- **docs/plans/beastforge-bench-mesh-resolution.md**: the plan note already existed (planning commit
+  `75e46e9`); this step added the evidence block and the measured "Done when" checklist, matching the
+  shape of `docs/plans/validate-lua-literals.md`.
+- **docs/plans/validate-lua-literals.md**: its follow-up paragraph is now "Follow-up for a later job
+  — done in 0.11" and links to the new plan note.
+- **assumptions.md**: the "deliberately out of scope" bullet is retired; the decisions (hardcoded id,
+  env-var names, fixtures in `test-validate.sh`, skip when neither root exists) are listed there.
 
-$ # mesh put back
-$ KENSHI_WORKSHOP_DIR=/tmp/bf-proof/workshop/233860 python3 scripts/test-records.py
-OK: 8 weapons, 12 benches, 13 settings
-exit=0
-```
+`mods/beastforge-weaponry/AGENTS.md` was left alone — it does not mention mesh checking.
 
-And with an existing-but-empty Workshop directory (so none of the six can resolve, while
-the game root still resolves the vanilla meshes):
+## No Kenshi, FCS or Lua runtime was needed
 
-```
-$ mkdir -p /tmp/empty-workshop && KENSHI_WORKSHOP_DIR=/tmp/empty-workshop python3 scripts/test-records.py
-FAIL
-  bench Bonedog Armour Crafting Bench: mesh ./mods/BBGoatsBeastforge/Buildings/Meshes/Bonedogtable.mesh …
-  bench Beakthing Armour Crafting Bench: … Beakbench.mesh …
-  bench Garru Armour Crafting Bench: … Garrutable.mesh …
-  bench Skimmer Armour Crafting Bench: … Skimmerbench.mesh …
-  bench Turtle Armour Crafting Bench: … Turtable.mesh …
-  bench Leviathan Armour Crafting Bench: … LeviathanBench.mesh …
-exit=1
-```
-
-i.e. all six armour benches are actually checked, and all six do exist in
-`/home/morenoschuenemann/.local/share/Steam/steamapps/workshop/content/233860/3282759164/Buildings/Meshes/`
-(Beakbench, Bonedogtable, Garrutable, LeviathanBench, Skimmerbench, Turtable).
-
-## Decisions and assumptions (this step's file list excluded `assumptions.md`)
-
-- The resolver checks both roots for every mesh, so a user who installed Beastforge into
-  the game's own `mods/` folder (BEEP/Workshop-installed layout) also passes.
-- `KENSHI_GAME_DIR` / `KENSHI_WORKSHOP_DIR` env overrides exist so the fixtures can point
-  the resolver at a temp tree; without them the AGENTS.md absolute paths are used.
-- The fixture copies the five *other* real meshes from the Workshop download; if that
-  download is absent (CI), it writes placeholder files with the same names instead, so
-  case 42 still FAILs on the one missing mesh.
-- Case 43a/43b is one `check_two`, hence 43 case numbers and 44 assertions. 43b asserts
-  exit 0 with the full `OK:` line, which is exactly "no mesh FAIL line": exit 0 means
-  zero recorded errors, so the mesh check is provably skipped when neither root exists.
-- AGENTS.md, README and the CHANGELOG still say 41 cases / 42 assertions; a docs step owns
-  those counts, and this step was restricted to the two scripts.
-
-## Known noise, on purpose
-
-In case 35 (the fixture that deletes `test-records.py` from a repo copy), the nested
-`test.sh` run inside that copy now also prints `python3: can't open file … test-records.py`
-for fixtures 42/43. Case 35's assertion (`^RED ./scripts/test-records\.py`) still matches,
-so the suite is green; the noise is honest — a repo copy without the records test cannot
-run the mesh fixtures.
-
-## Not done here
-
-- No `.mod` binary and no mesh files: the FCS is a Windows GUI app under Proton and
-  cannot be driven headlessly (AGENTS.md rule 2). The meshes are not vendored into the
-  mod; that is named in the `shortcut:` comment as the upgrade path.
+The resolver is stdlib Python and the fixtures are bash against temp directories, so nothing in this
+job runs the game, the FCS or a Lua interpreter — only `ls`, `cp`, `sed` and `python3`. The FCS
+`.mod` binary (AGENTS.md rule 2) and real mesh art remain human steps.
