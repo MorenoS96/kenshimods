@@ -34,7 +34,11 @@ bash scripts/validate.sh (real repo, brief deleted) ->
   FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)  exit 1
 ```
 
-Suite time: ~5 s → ~8 s (two more fixture runs).
+Suite time: ~5 s → ~8 s in the prototype. Measured on the merged branch: `./scripts/test-validate.sh`
+7.16 s / 7.54 s / 7.55 s before the gate (commit `9795e6f`) and 8.08 s / 8.08 s / 8.10 s after — the
+three extra `validate.sh` fixture runs (case 44 plus the two halves of 45a/45b) cost about a second.
+`./scripts/test.sh` timed 7.2 s / 7.8 s before and 6.7 s / 7.8 s / 8.3 s after, which is the same
+order and noisy on this machine.
 
 ## Design decisions
 
@@ -63,6 +67,25 @@ Suite time: ~5 s → ~8 s (two more fixture runs).
    `shopt -s nullglob` means a checkout with no `mods/` is unaffected (case 21 pins that).
 7. **Fixtures and fix land in one commit**, red first, and the changelog entry quotes the
    real `FAIL` output, as the 0.10 and 0.11 entries did.
+
+## Alternatives rejected
+
+- **A fifth check script** (`scripts/test-briefs.sh`): `test.sh` case 36 asserts every file in
+  `scripts/` appears in its `run_check` lines, so a new script forces edits to `test.sh`, cases
+  33/34a/34b and four docs — and CI would have one more thing to break. Cases in the existing
+  suite cost one line each.
+- **Let `README.md` count as the brief, or require a minimum length/heading**: rule 3 names
+  `AGENTS.md` specifically; the real mod has both files already, so accepting either is a
+  feature nobody asked for, and a length check is a second rule nobody wrote.
+- **Pin `test-records.py`'s record-consistency rules with fixtures instead**: that is a different
+  gap (0.11 already extended `test-validate.sh` for the mesh resolver, cases 42/43a/43b), and it
+  would make the brief gate carry checks it was not written for.
+- **Compile every `.lua` with `lupa` in the gate**: rejected for the same reason as in
+  `docs/plans/validate-lua-literals.md` — CI installs `lupa` best-effort and `test-lua-settings.py`
+  prints `SKIP` when it is absent, so the gate stays stdlib-only.
+- **Add `records/scraps.json`, or vendor the Beastforge meshes into the mod folder**: record and
+  asset work that AGENTS.md rule 2 keeps with a human, and vendoring duplicates third-party
+  Workshop assets in the repo.
 
 ## Subtasks
 
@@ -99,6 +122,19 @@ Suite time: ~5 s → ~8 s (two more fixture runs).
   run subtask 1 must capture before the fixture patch lands.
 - Should the gate also require a README or a minimum brief length? **No** — rule 3 only names
   `AGENTS.md`; anything else is scope creep.
+
+## Done when — measured on this branch
+
+- `./scripts/validate.sh` → `OK`, exit 0 (every mod dir has its brief). ✔
+- `./scripts/test.sh` → `4 checks, 4 green`, exit 0. ✔
+- `./scripts/test-validate.sh` → `46 passed, 0 failed`, exit 0 — 45 case numbers, 46 `PASS` lines,
+  with `PASS 44` and `PASS 45a + 45b`. ✔
+- `KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh` → `41 passed, 0 failed`. ✔
+- The gate bites on the real repo: removing `mods/beastforge-weaponry/AGENTS.md` makes
+  `validate.sh` print `FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)`
+  and exit 1; restoring it gives `OK`, exit 0. ✔
+- CHANGELOG 0.12, README.md, AGENTS.md, `mods/beastforge-weaponry/README.md`, this note,
+  `assumptions.md` and `result.md` state the rule and the measured counts. ✔
 
 ## Open questions
 

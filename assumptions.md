@@ -212,3 +212,27 @@
 - `mods/beastforge-weaponry/AGENTS.md` was not touched: it does not mention mesh checking.
 - No Kenshi, FCS or game Lua runtime was needed: the resolver is stdlib Python and the fixtures are
   shell. The `.mod` binary remains a human step in the FCS (AGENTS.md rule 2).
+
+## Docs step: recording the brief gate (CHANGELOG 0.12)
+
+- Resolved (auto): README.md does not satisfy rule 3 — the rule names AGENTS.md, so the gate
+  checks `AGENTS.md` only (`mods/beastforge-weaponry/` has both; only the brief counts).
+- Resolved (auto): a zero-byte AGENTS.md is not a brief (case 45b pins `[ ! -s ]`), and no
+  minimum length or heading is required — that would be a second rule nobody wrote.
+- Resolved (auto): the brief cases go into `scripts/test-validate.sh` (cases 44, 45a/45b) rather
+  than a fifth check script, because case 36 requires every file in `scripts/` to appear in a
+  `run_check` line of `test.sh`.
+- Resolved (auto): `fixture()` writes a one-line brief into every fixture mod dir, so the 44
+  older assertions stay green; cases 44 and 45b use plain `mkdir` on purpose, and `RUNNER` is
+  reset to `run_validate` before 45a/45b because case 42 leaves it pointing at `run_records`.
+- Resolved (auto): counts are the measured ones, not the plan's estimate — `./scripts/test.sh`
+  `4 checks, 4 green` exit 0; `./scripts/test-validate.sh` `46 passed, 0 failed` (45 case
+  numbers, 46 PASS lines) and `41 passed, 0 failed` with `KENSHIMOD_NO_SELFTEST=1`; the timing
+  measured here is ~7 s → ~8 s for `test-validate.sh`, the same order as the plan's ~5 s → ~8 s.
+- Resolved (auto): this step changed documentation only — no script, record, settings or `.lua`
+  file, and no mod's AGENTS.md brief (the only mod dir already has one, so the gate is green on
+  the real repo without writing anything new).
+- Resolved (auto): the reproduction of the gap uses the validator as of commit `9795e6f` in a
+  throwaway tree (`/tmp/brief-gap`), so nothing in the repo was broken to demonstrate it.
+- No Kenshi, FCS or Lua runtime was needed: the gate is bash and coreutils. The
+  `beastforge-weaponry.mod` binary and real meshes remain human steps (AGENTS.md rule 2).

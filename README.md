@@ -25,7 +25,8 @@ CI (`.github/workflows/tests.yml`) runs `./scripts/test.sh` on every push and pu
 request, so nothing can merge with a failing check.
 
 `validate.sh` checks that each mod has a `.mod`, `scripts/init/*.lua` or
-`records/*.json`, that settings files are only blank lines, whole-line `#`
+`records/*.json`, that each mod directory carries a non-empty `AGENTS.md` brief
+(AGENTS.md rule 3), that settings files are only blank lines, whole-line `#`
 comments, or `KEY=value` lines with no `#` inside the value, and that non-empty
 Lua files have balanced block keywords and no unfinished `"..."`, `--[[ ... ]]` or `[=[ ... ]=]` literal.
 `test-records.py` also checks settings/Lua key coverage (every `KEY` in the settings
@@ -34,10 +35,13 @@ against the game install, and `./mods/<mod>/...` paths are also resolved against
 Workshop download; the whole check is skipped when neither tree is present.
 `test-validate.sh` builds temp fixture mods in a temp dir, runs `validate.sh`
 against them and prints `PASS`/`FAIL` per case, exiting 0 only when all cases
-pass. All 43 case numbers — 44 assertions — currently pass and pin the validator's behaviour, including the unfinished-literal scanner added in 0.10 (cases 37, the 38a/38b pair, 39, the 40a/40b pair and the 41a/41b pair), which reports an unclosed `"..."`, `'...'`, `--[[ ... ]]` or `[=[ ... ]=]` as `unfinished string literal at line N`, `unfinished long comment at line N` or `unfinished long string at line N` instead of blaming a keyword imbalance; cases 33–36 also pin
+pass. All 45 case numbers — 46 assertions — currently pass and pin the validator's behaviour, including the unfinished-literal scanner added in 0.10 (cases 37, the 38a/38b pair, 39, the 40a/40b pair and the 41a/41b pair), which reports an unclosed `"..."`, `'...'`, `--[[ ... ]]` or `[=[ ... ]=]` as `unfinished string literal at line N`, `unfinished long comment at line N` or `unfinished long string at line N` instead of blaming a keyword imbalance; cases 33–36 also pin
 `test.sh` itself: it runs all four checks from any cwd, a RED check does not stop the run, a
-missing check script is reported RED with exit 1, and every check script in `scripts/` is run; and
-cases 42 and the 43a/43b pair (added in 0.11) pin `test-records.py`'s mesh resolution.
+missing check script is reported RED with exit 1, and every check script in `scripts/` is run;
+cases 42 and the 43a/43b pair (added in 0.11) pin `test-records.py`'s mesh resolution; and
+cases 44 and the 45a/45b pair (added in 0.12) pin the brief rule — a mod dir with a valid
+`records/weapons.json` and no `AGENTS.md` FAILs, a one-line brief passes, and a zero-byte
+`AGENTS.md` is not a brief.
 `test-lua-settings.py` runs `mods/beastforge-weaponry/scripts/init/beastforge-weaponry.lua`
 in `lupa` against a throwaway install folder and checks settings parsing, clamping and
 the startup report; it prints `SKIP` and exits 0 when `lupa` is not installed.
