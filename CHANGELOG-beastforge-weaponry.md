@@ -1,5 +1,70 @@
 # Changelog — Beastforge Weaponry
 
+## 0.11 — test-records.py checks the Beastforge bench meshes (2026-12-31)
+
+Repo-wide harness changes are recorded here because this is the repo's only changelog
+(precedent: the 0.6, 0.9 and 0.10 entries).
+
+- **The gap**: `scripts/test-records.py` checked every weapon's placeholder mesh and every
+  *standalone* bench mesh against the game install, but `continue`d past the six Beastforge armour
+  benches, because their `./mods/BBGoatsBeastforge/Buildings/Meshes/*.mesh` paths live in the Steam
+  Workshop download (`…/steamapps/workshop/content/233860/3282759164/Buildings/Meshes/`), not under
+  the game's `mods/` folder. Reproduced on this machine against the code as of commit `75e46e9`, in
+  a copy of the repo plus a copy of the Workshop tree with `Garrutable.mesh` removed and the bench
+  record renamed to a mesh that does not exist anywhere:
+
+  ```
+  $ cd /tmp/bf-proof/repo && KENSHI_WORKSHOP_DIR=/tmp/bf-proof/workshop/233860 python3 scripts/test-records.py
+  OK: 8 weapons, 12 benches, 13 settings          # exit 0 — the bad bench was never looked at
+  ```
+
+  The same tree with the resolver in place reports it:
+
+  ```
+  FAIL
+    bench Garru Armour Crafting Bench: mesh ./mods/BBGoatsBeastforge/Buildings/Meshes/DoesNotExistTable.mesh is not in the game install or the Beastforge Workshop download
+  exit=1
+  ```
+
+- **One resolver for both mesh loops**: a new `mesh_paths(mesh)` helper normalises `\` to `/`,
+  `normpath`s the path and yields `<GAME>/<path>` when the game install is there, plus
+  `<WORKSHOP>/<id>/<rest>` for a `mods/<name>/…` path whose `<name>` is in
+  `WORKSHOP_MODS = {"BBGoatsBeastforge": "3282759164"}`. The Workshop id is hardcoded — it is
+  already documented in AGENTS.md, the mod README and this changelog — instead of searching the
+  ~250 Workshop download folders. A mesh is good if it resolves in the game install **or** the
+  Workshop download, which also covers a Beastforge installed into the game's own `mods/` folder.
+- **Both roots are env-overridable**: `KENSHI_GAME_DIR` and `KENSHI_WORKSHOP_DIR`, defaulting to the
+  absolute paths AGENTS.md lists. Without them the new fixtures could not run in CI, which has
+  neither Kenshi nor Workshop content.
+- **Silent skip when neither tree exists**: the mesh loops run when *either* root is a directory and
+  a missing root yields no candidate for that root, so CI stays green. The `shortcut:` comment names
+  the upgrade path: vendor the meshes in the mod folder and check them against
+  `mods/beastforge-weaponry/items/…`. Weapon meshes are vanilla `data/…` paths, so the weapon loop
+  behaves exactly as before.
+- **What was pinned** — cases 42 and 43a/43b in `scripts/test-validate.sh`, written before the
+  resolver so the red state is on record:
+  - 42: a repo copy whose bench record names `DoesNotExistTable.mesh`, with `KENSHI_WORKSHOP_DIR`
+    pointing at a copy of the Beastforge download that holds the other five meshes, must print `FAIL`
+    and exit 1. Against the pre-fix script it went red:
+    `FAIL 42: expected exit 1 matching /^FAIL$/, got exit 0: OK: 8 weapons, 12 benches, 13 settings`.
+  - 43a/43b (one `check_two`): 43a runs the real repo with the real roots and expects
+    `OK: 8 weapons, 12 benches, 13 settings` — no false positives; 43b runs with
+    `KENSHI_GAME_DIR=/nonexistent KENSHI_WORKSHOP_DIR=/nonexistent` and still expects exit 0, pinning
+    the skip.
+  `repo_copy()` moved out of the `KENSHIMOD_NO_SELFTEST` guard (cases 42/43 never call `test.sh`, so
+  there is no recursion) and a `run_records <case> [ENV=VAL …]` helper was added next to `run_validate`.
+- **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0;
+  `./scripts/test-validate.sh` → `44 passed, 0 failed`, exit 0 — 43 case numbers, 44 assertions,
+  because case 34 is two separate `check` calls (`PASS 34a`, `PASS 34b`) while the 15a/15b, 18a/18b,
+  24a/24b, 27a/27b, 29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b and 43a/43b pairs each print one
+  `check_two` line. Up from 41/42. Inner runs of the suite (`KENSHIMOD_NO_SELFTEST=1`) print
+  `39 passed, 0 failed`. `python3 scripts/test-records.py` on this machine prints
+  `OK: 8 weapons, 12 benches, 13 settings`, exit 0, with all six Beastforge meshes stat'd from the
+  Workshop download.
+- See [docs/plans/beastforge-bench-mesh-resolution.md](docs/plans/beastforge-bench-mesh-resolution.md).
+- **Still TODO, by a human** (unchanged from 0.10): the `beastforge-weaponry.mod` binary in the FCS,
+  and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.10 — validate.sh catches unfinished Lua literals (2026-12-30)
 
 Repo-wide harness changes are recorded here because this is the repo's only changelog
@@ -60,11 +125,11 @@ Repo-wide harness changes are recorded here because this is the repo's only chan
 - See [docs/plans/validate-lua-literals.md](docs/plans/validate-lua-literals.md).
 - **Still TODO, by a human** (unchanged from 0.9): the `beastforge-weaponry.mod` binary in the FCS,
   and real Beastforge meshes — the records still use vanilla placeholder meshes.
-- **Still TODO, for a later job** (not human-only): `scripts/test-records.py` still skips the six
-  Beastforge bench-mesh paths, because `./mods/BBGoatsBeastforge/Buildings/Meshes/*.mesh` only
-  resolves in the Steam Workshop download (`…/workshop/content/233860/3282759164/`), not under the
-  game's `mods/` folder. Resolving them against that folder is a separate change, deliberately left
-  out of this one.
+- **Still TODO, for a later job** (not human-only): **done in 0.11** — `scripts/test-records.py` now
+  resolves the six Beastforge bench-mesh paths (`./mods/BBGoatsBeastforge/Buildings/Meshes/*.mesh`,
+  which live in the Steam Workshop download `…/workshop/content/233860/3282759164/`, not under the
+  game's `mods/` folder) against that download. It was deliberately left out of 0.10 so that PR stayed
+  one change; see the 0.11 entry above.
 
 ## 0.9 — `scripts/test.sh`, the CI gate, now has its own fixtures (2026-12-29)
 

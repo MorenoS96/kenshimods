@@ -30,12 +30,12 @@
   stripped, minus identifiers introduced by `local X =` (MOD_NAME, SETTINGS_PATH,
   FLAGS, NUMERIC), so the script's own variables are not mistaken for tunables.
 - The mesh check uses the absolute game path from AGENTS.md and is skipped when that
-  folder does not exist, so the test still passes without the game installed.
-- Weapon meshes and the six standalone bench meshes are checked; the six armour bench
-  meshes are skipped because they point at `./mods/BBGoatsBeastforge/Buildings/Meshes/`,
-  which lives in the Steam Workshop download (id 3282759164) rather than under the
-  game's `mods/` folder. Beastforge does ship those meshes as loose files; they are
-  just not in the game install directory the check uses.
+  folder does not exist, so the test still passes without the game installed. As of 0.11 both
+  roots are overridable with `KENSHI_GAME_DIR` / `KENSHI_WORKSHOP_DIR`.
+- Weapon meshes and the six standalone bench meshes are checked; the six armour bench meshes
+  point at `./mods/BBGoatsBeastforge/Buildings/Meshes/`, which lives in the Steam Workshop download
+  (id 3282759164) rather than under the game's `mods` folder, so they used to be skipped. Since
+  0.11 they are resolved against that download and checked like the others.
 - The review asked for the wrong bench-mesh justification to be corrected in
   assumptions.md as well as the code comment and CHANGELOG, so this step touched that
   file even though the original step listed a narrower file set.
@@ -173,18 +173,42 @@
 - Fixture cases 37, 38a/38b, 39, the 40a/40b level-0 pair and the 41a/41b raw-newline pair
   (added in review round 3) landed in the same commit(s) as the scanner, so `./scripts/test.sh`
   was never red on the branch.
-- The `scripts/test-records.py` bench-mesh check is deliberately out of scope: the six Beastforge
-  bench meshes only resolve in the Workshop download (id 3282759164), not under the game's `mods/`
-  folder, so wiring them up is a separate later job.
+- The `scripts/test-records.py` bench-mesh check is no longer deliberately out of scope: the 0.11
+  job resolves the six Beastforge bench meshes against the Workshop download (id 3282759164).
+  The decisions taken there are recorded in "Docs step: recording the bench-mesh fix (0.11)" below.
 - The counts in AGENTS.md, README.md and CHANGELOG 0.10 are the ones measured on this branch:
   `42 passed, 0 failed` — 41 case numbers, 42 assertions — because the level-0 long-string case
   (40a/40b) and the raw-newline pair (41a/41b) also landed; the plan's expected 39/40 is
-  superseded by the actual run.
+  superseded by the actual run. The 0.11 job measures `44 passed, 0 failed` — 43 case numbers, 44
+  assertions — and the README/AGENTS counts now say so.
 - This step changed no scripts: `./scripts/test.sh` was re-run afterwards and printed
   `4 checks, 4 green` with exit 0.
 - Assertion counting follows the suite's own output: a `check_two` pair prints one `PASS` line, so
   38a/38b, 40a/40b and 41a/41b count as one assertion each, while case 34 is two `check` calls and
-  counts as two — hence 41 case numbers, 42 assertions. The CHANGELOG 0.9 entry now states it the
-  same way.
+  counts as two — hence 41 case numbers, 42 assertions as of 0.10, and 43 / 44 as of 0.11. The
+  CHANGELOG 0.9 entry now states it the same way.
 - The plan record's lupa block lists five snippets (the four failing files plus the raw-newline
   case), so its wording says "those four snippets, plus the raw-newline case" rather than "the same four".
+
+## Docs step: recording the bench-mesh fix (CHANGELOG 0.11)
+
+- The "deliberately out of scope" assumption above is retired: all twelve bench meshes are now
+  checked, and this step changed documentation only — no script, record, settings or Lua file.
+- The Workshop id is hardcoded in `WORKSHOP_MODS = {"BBGoatsBeastforge": "3282759164"}` instead of
+  searching the ~250 Workshop download folders; the id is already in AGENTS.md, the mod README and
+  the changelog, and `find` shows exactly one download holds `BBGoatsBeastforge.mod`.
+- The roots are named `KENSHI_GAME_DIR` and `KENSHI_WORKSHOP_DIR` (no precedent in the repo; the
+  defaults are the two absolute paths AGENTS.md documents) so the fixtures can point the resolver at
+  a temp tree and CI, which has neither Kenshi nor Workshop content, still runs.
+- The new fixtures live in `scripts/test-validate.sh` (cases 42, 43a/43b) rather than in a fifth
+  check script: case 36 requires every file in `scripts/` to appear in a `run_check` line of
+  `test.sh`, so a new script would force edits to `test.sh`, cases 33/34a and four docs.
+- The mesh check is skipped when neither the game install nor the Workshop tree exists, so CI stays
+  green; the `shortcut:` comment names vendoring the meshes into the mod folder as the upgrade path.
+- Counts are the measured ones, not the plan's estimate: 44 `PASS` lines over 43 case numbers (case
+  34 prints `PASS 34a` and `PASS 34b`; 15a/15b, 18a/18b, 24a/24b, 27a/27b, 29a/29b, 32a/32b, 38a/38b,
+  40a/40b, 41a/41b and 43a/43b each print one `check_two` line), and 39 passed with
+  `KENSHIMOD_NO_SELFTEST=1`.
+- `mods/beastforge-weaponry/AGENTS.md` was not touched: it does not mention mesh checking.
+- No Kenshi, FCS or game Lua runtime was needed: the resolver is stdlib Python and the fixtures are
+  shell. The `.mod` binary remains a human step in the FCS (AGENTS.md rule 2).

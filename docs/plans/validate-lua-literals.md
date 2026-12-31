@@ -123,11 +123,15 @@ all on this branch and green.
 - Replace the vanilla placeholder meshes in `records/weapons.json` and `records/benches.json`
   with real Beastforge art.
 
-## Follow-up for a later job (not done here)
+## Follow-up for a later job — done in 0.11
 
-`scripts/test-records.py` still skips the six Beastforge bench-mesh paths in
+`scripts/test-records.py` used to skip the six Beastforge bench-mesh paths in
 `records/benches.json` (`./mods/BBGoatsBeastforge/Buildings/Meshes/*.mesh`) because they only
 resolve inside the Steam Workshop download folder
 (`…/steamapps/workshop/content/233860/3282759164/Buildings/Meshes/`), not under the game's
-`mods/` directory. Resolving them against that folder is a separate change — bundling it into
-this one would make a single PR two unrelated fixes. It is left for whoever picks it up next.
+`mods/` directory. Resolving them against that folder was kept out of this PR so one PR stayed one
+change. It landed as CHANGELOG **0.11**, recorded in
+[docs/plans/beastforge-bench-mesh-resolution.md](beastforge-bench-mesh-resolution.md): one
+`mesh_paths()` helper resolves `./mods/<mod>/…` against the Workshop download as well as the game
+root, both roots are overridable with `KENSHI_GAME_DIR` / `KENSHI_WORKSHOP_DIR`, and fixtures 42 and
+43a/43b pin it.
