@@ -70,13 +70,14 @@ Modding guides in this repo (absolute, so they resolve from any cwd):
 fails; the GitHub Actions workflow runs it on every push and pull request, and
 `test-validate.sh` cases 33–36 pin this behaviour.
 `validate.sh` checks each `mods/<name>/`: has either a `.mod`, `scripts/init/*.lua` or
-`records/*.json`; settings files are only blank lines, whole-line `#` comments,
+`records/*.json`; has a non-empty `AGENTS.md` brief (rule 3, added in 0.12 — a zero-byte
+`AGENTS.md` is not a brief); settings files are only blank lines, whole-line `#` comments,
 or `KEY = value` lines with no `#` in the value; every non-empty Lua file has
 balanced `end`/`then`/`do` blocks and no unfinished string, long-comment or long-string literal.
 
 `test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
-with cwd there, and prints `PASS`/`FAIL` per case. All 43 case numbers — 44 assertions, since
-34 is the pair 34a/34b printed as two lines (38a/38b, 40a/40b, 41a/41b and 43a/43b each count as one
+with cwd there, and prints `PASS`/`FAIL` per case. All 45 case numbers — 46 assertions, since
+34 is the pair 34a/34b printed as two lines (38a/38b, 40a/40b, 41a/41b, 43a/43b and 45a/45b each count as one
 `check_two`) — pass and pin the validator's behaviour (records validation — the top level must be an object, at least
 one array must be non-empty, every element an object with non-empty `name` and
 `string_id`, and a `weapons` array additionally needs `scrap`/`bench`/`skill`, an integer
@@ -84,7 +85,8 @@ one array must be non-empty, every element an object with non-empty `name` and
 `KEY = value` settings with `#` comments and blank lines, elseif-aware Lua counting,
 unfinished Lua string and long-comment literals (`unfinished string literal at line N`,
 `unfinished long comment at line N`, `unfinished long string at line N`), raw newlines inside
-short strings (41a/41b), nested settings files) — and cases 42 and 43a/43b pin
+short strings (41a/41b), nested settings files, the required `AGENTS.md` brief (44 and 45a/45b)) —
+and cases 42 and 43a/43b pin
 `test-records.py`'s mesh resolution: weapon and bench meshes are checked against the game install,
 and `./mods/<mod>/...` paths are also resolved against the Steam Workshop download; the whole check
 is skipped when neither tree is present.
