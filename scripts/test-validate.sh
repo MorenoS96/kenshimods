@@ -22,7 +22,10 @@
 # scripts/ appears in its run_check lines,
 # and scripts/test-records.py's bench-mesh resolution (cases 42, 43a/43b): a bench mesh that
 # points at the Beastforge Workshop download FAILs when that mesh is missing, real records pass,
-# and the whole mesh check is skipped silently when neither Kenshi nor the Workshop tree exists.
+# and the whole mesh check is skipped silently when neither Kenshi nor the Workshop tree exists,
+# and scripts/test-records.py's record-consistency rules (cases 46-53): quoted settings values,
+# settings keys the init Lua does not read, settings ranges, duplicate string_id, a weapon whose
+# bench is not in benches.json, a zero-count build cost, and the animal/bench pairing.
 set -u
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -453,6 +456,64 @@ printf '{"weapons":[{"name":"Test blade","string_id":"test_blade","scrap":"iron"
 : > "$TMP/45b/mods/emptybrief/AGENTS.md"
 RUNNER=run_validate
 check_two 45a 0 '^OK$' 45b 1 '^FAIL emptybrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$'
+
+# ---- cases 46-53: scripts/test-records.py's record-consistency rules ----
+# Each case mutates one field in its own copy of this repo's mods/, and overrides both Kenshi
+# roots with /nonexistent (as 43b does) so the mesh check is skipped on a machine with no game.
+RUNNER=run_records
+NO_KENSHI=(KENSHI_GAME_DIR=/nonexistent KENSHI_WORKSHOP_DIR=/nonexistent)
+SETTINGS=mods/beastforge-weaponry/beastforge-weaponry_settings.txt
+
+# 46. a quoted settings value is fine: the reader strips the quotes, so DAMAGE_SCALE = "1.50"
+# still parses as 1.50 and stays inside the 0.5-2.0 range (the grammar question left open in
+# docs/plans/settings-grammar-consistency.md)
+repo_copy 46
+sed -i 's/^DAMAGE_SCALE=1.00/DAMAGE_SCALE = "1.50"/' "$TMP/46/$SETTINGS"
+run_records 46 "${NO_KENSHI[@]}"
+check 46 0 '^OK: 8 weapons, 12 benches, 13 settings$'
+
+# 47. the settings file no longer defines LOG_FILE, but the init script reads it -> key drift
+repo_copy 47
+sed -i '/^LOG_FILE=/d' "$TMP/47/$SETTINGS"
+run_records 47 "${NO_KENSHI[@]}"
+check 47 1 'reads LOG_FILE, which the settings file does not define'
+
+# 48. a tunable nobody reads -> FAIL
+repo_copy 48
+printf 'FOO_FLAG=1\n' >> "$TMP/48/$SETTINGS"
+run_records 48 "${NO_KENSHI[@]}"
+check 48 1 'settings key FOO_FLAG is never read by'
+
+# 49. a numeric tunable outside its clamp range -> FAIL
+repo_copy 49
+sed -i 's/^MIN_SMITHING_SKILL=10/MIN_SMITHING_SKILL=120/' "$TMP/49/$SETTINGS"
+run_records 49 "${NO_KENSHI[@]}"
+check 49 1 'MIN_SMITHING_SKILL=120 outside 0-80'
+
+# 50a/50b. two weapons sharing a string_id FAILs; the shipped records are unique
+repo_copy 50a
+sed -i 's/"string_id": "bfw_bone_club"/"string_id": "bfw_bone_spear"/' "$TMP/50a/mods/beastforge-weaponry/records/weapons.json"
+repo_copy 50b
+check_two 50a 1 'missing or duplicate string_id' 50b 0 '^OK: 8 weapons, 12 benches, 13 settings$' "${NO_KENSHI[@]}"
+
+# 51. a weapon's bench does not exist in records/benches.json -> FAIL
+repo_copy 51
+sed -i 's/Bonedog Armour Crafting Bench/Bogus Bench/' "$TMP/51/mods/beastforge-weaponry/records/weapons.json"
+run_records 51 "${NO_KENSHI[@]}"
+check 51 1 'some weapon points at a bench that is not in records/benches\.json'
+
+# 52. a bench build cost entry with a zero count -> FAIL (only the first cost line is touched)
+repo_copy 52
+sed -i '0,/"item": "Steel Bars", "count": 5/s/"count": 5/"count": 0/' "$TMP/52/mods/beastforge-weaponry/records/benches.json"
+run_records 52 "${NO_KENSHI[@]}"
+check 52 1 'build cost has an empty or zero entry'
+
+# 53a/53b. a weapon crafted on another animal's bench FAILs; the shipped pairing is correct.
+# Red before 0.13: Bone Club on the Beakthing bench printed OK, exit 0.
+repo_copy 53a
+sed -i '/"name": "Bone Club"/,/}/s/"bench": "Bonedog Armour Crafting Bench"/"bench": "Beakthing Armour Crafting Bench"/' "$TMP/53a/mods/beastforge-weaponry/records/weapons.json"
+repo_copy 53b
+check_two 53a 1 'Bone Club: animal bone dog benches at Beakthing Armour Crafting Bench, expected Bonedog Armour Crafting Bench' 53b 0 '^OK: 8 weapons, 12 benches, 13 settings$' "${NO_KENSHI[@]}"
 
 echo "-----"
 echo "$pass passed, $fail failed"
