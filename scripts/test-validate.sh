@@ -20,7 +20,8 @@
 # instead of silently passing (cases 46a/46b), a records file that is a directory FAILs (47), and
 # a settings file grep cannot read (a directory named settings.txt) FAILs with "cannot read
 # settings file" instead of printing grep's error and still reporting OK (cases 48a/48b),
-# the AGENTS.md brief required in every mod directory (cases 44, 45a/45b),
+# the AGENTS.md brief required in every mod directory (cases 44, 45a/45b), and a brief that
+# is a directory, unreadable or whitespace-only FAILs instead of printing OK (49a/49b/49c),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
 # scripts/ appears in its run_check lines,
@@ -486,6 +487,26 @@ fixture 48b readablesettings
 : > "$TMP/48b/mods/readablesettings/readablesettings.mod"
 printf 'KEY = value\n# a whole-line comment\n\n' > "$TMP/48b/mods/readablesettings/settings.txt"
 check_two 48a 1 '^FAIL silentsettings: .*settings\.txt cannot read settings file: .*Is a directory' 48b 0 '^OK$'
+
+# ---- case 49: the AGENTS.md brief check must read the brief, not just test [-s] ----
+# 49a/49b. a DIRECTORY named AGENTS.md satisfies [ -s ] and printed OK; a chmod 000 brief
+# is never opened by [ -s ], so it printed OK too. Both must now FAIL, naming the reason.
+fixture 49a dirbrief
+: > "$TMP/49a/mods/dirbrief/dirbrief.mod"
+rm "$TMP/49a/mods/dirbrief/AGENTS.md"
+mkdir "$TMP/49a/mods/dirbrief/AGENTS.md"
+fixture 49b unreadablebrief
+: > "$TMP/49b/mods/unreadablebrief/unreadablebrief.mod"
+printf 'A real brief, but chmod 000.\n' > "$TMP/49b/mods/unreadablebrief/AGENTS.md"
+chmod 000 "$TMP/49b/mods/unreadablebrief/AGENTS.md"
+check_two 49a 1 '^FAIL dirbrief: mods/dirbrief/AGENTS\.md cannot read brief: .*Is a directory' 49b 1 '^FAIL unreadablebrief: .*AGENTS\.md cannot read brief: .*Permission denied'
+
+# 49c. a brief of only spaces and tabs is not a brief (false-positive guard for 49a/49b)
+fixture 49c blankbrief
+: > "$TMP/49c/mods/blankbrief/blankbrief.mod"
+printf '   \n\t\n' > "$TMP/49c/mods/blankbrief/AGENTS.md"
+run_validate 49c
+check 49c 1 '^FAIL blankbrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$'
 
 echo "-----"
 echo "$pass passed, $fail failed"

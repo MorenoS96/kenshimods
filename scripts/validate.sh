@@ -14,8 +14,18 @@ for dir in mods/*/; do
   fi
 
   # AGENTS.md rule 3: every mod directory carries a brief describing the idea.
-  if [ ! -s "$dir"AGENTS.md ]; then
+  # [ -s ] is true for a directory and for a whitespace-only file, and it never notices
+  # a brief that cannot be read - all three printed OK. Read the brief, like cases 46-48.
+  brief="${dir}AGENTS.md"
+  if [ ! -e "$brief" ]; then
     echo "FAIL $name: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)"; fail=1
+  else
+    err=$(cat "$brief" 2>&1); status=$?
+    if [ "$status" -gt 0 ]; then
+      echo "FAIL $name: $brief cannot read brief: ${err#cat: }"; fail=1
+    elif ! printf '%s' "$err" | grep -q '[^[:space:]]'; then
+      echo "FAIL $name: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)"; fail=1
+    fi
   fi
 
   # settings files anywhere under the mod dir, not just at its root. A line is blank, a

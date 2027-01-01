@@ -295,3 +295,20 @@
 - Resolved (auto): this round changed `scripts/validate.sh`, `scripts/test-validate.sh` and the four
   docs, even though the step's file list was docs-only — the review's finding is a code defect and
   fixing it without the fixtures would leave the headline unproven.
+
+## Brief gate reads the brief (fixtures 49a/49b/49c)
+
+- Resolved (auto): only `scripts/validate.sh` and `scripts/test-validate.sh` were touched, per the
+  step's file restriction. `AGENTS.md`, `README.md` and the CHANGELOG still quote 48 case numbers /
+  49 assertions; the measured state on this branch is 49 case numbers / 51 assertions, and updating
+  those counts belongs to the docs step.
+- Resolved (auto): `chmod 000` (49b) was reproduced on this machine as an ordinary user (uid 1000,
+  `cat` prints "Permission denied"), so the fixture stays as written; it would read successfully if
+  fixtures ever ran as root, and the fallback named in the step is a directory-shaped unreadable brief.
+  49a is the load-bearing assertion either way.
+- Resolved (auto): 49a/49b share one `check_two` line and 49c is its own `check`, so the suite counts
+  three assertions over two new case numbers - 51 PASS lines, 49 case numbers, 46 with
+  `KENSHIMOD_NO_SELFTEST=1`.
+- Resolved (auto): the whitespace test is `grep -q '[^[:space:]]'` on the captured content rather than
+  `-s`, so a brief of only spaces and tabs FAILs like a missing one, and an empty brief (45b) keeps
+  the same message as before.
