@@ -132,9 +132,11 @@ inventory-edit mods. Sort with BEEP and run its conflict detection.
 ```
 
 `validate.sh` also requires this directory to carry its `AGENTS.md` brief (AGENTS.md rule 3,
-enforced as of 0.12 and pinned by `test-validate.sh` cases 44 and 45a/45b): delete it and the
-gate prints `FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)`
-and exits 1. A `README.md` on its own does not count — rule 3 names `AGENTS.md`.
+enforced as of 0.12 and pinned by `test-validate.sh` cases 44 and 45a/45b, and since 0.14 also by
+49a/49b/49c): delete it and the gate prints `FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)`
+and exits 1. A `README.md` on its own does not count — rule 3 names `AGENTS.md` — and as of 0.14 the
+gate actually opens the brief: an `AGENTS.md` that is a directory or that `cat` cannot read FAILs with
+`cannot read brief: <reason>`, and one containing only spaces and tabs FAILs as no brief at all.
 
 Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)
 (at the repo root, per the docs/mod-workflow.md layout convention).

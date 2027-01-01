@@ -1,5 +1,102 @@
 # Changelog — Beastforge Weaponry
 
+## 0.14 — the brief gate now reads the brief (2027-01-01)
+
+Repo-wide harness changes are recorded here because this is the repo's only changelog
+(precedent: the 0.6, 0.9, 0.10, 0.11, 0.12 and 0.13 entries).
+
+- **The gap**: after 0.13 closed the silent-crash shape in the Lua, records and settings checks,
+  the rule-3 brief check still trusted bytes-on-disk without opening them:
+
+  ```sh
+  if [ ! -s "$dir"AGENTS.md ]; then
+    echo "FAIL $name: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)"; fail=1
+  fi
+  ```
+
+  `-s` is true for a **directory** named `AGENTS.md`, true for a file holding only whitespace, and
+  it never opens the file, so a brief that cannot be read (`chmod 000`) is never even noticed.
+  AGENTS.md rule 3 asks for "a brief describing the idea", so readable text is the requirement,
+  not bytes. Reproduced on this machine against the gate as of commit `ff92125`, in a throwaway
+  tree (`/tmp/briefgap2/tree`) with three mod dirs, each holding a `.mod`: `dirbrief` with
+  `AGENTS.md` as a directory, `ws` with six bytes of spaces and tabs, `perm` with real text and
+  `chmod 000`:
+
+  ```
+  $ cd /tmp/briefgap2/tree && bash /tmp/briefgap2/pre-validate.sh
+  OK
+  exit=0
+  ```
+
+  All three mod dirs printed `OK`, and `cat` on the third one says `Permission denied` — the gate
+  never looked.
+
+- **Red first**: cases 49a/49b and 49c were written into `scripts/test-validate.sh` before the fix.
+  Re-measured here by copying the branch to `/tmp/redproof49b` and checking out `scripts/validate.sh`
+  at `ff92125` inside that copy, so the new cases run against the unpatched gate:
+
+  ```
+  FAIL 49a/49b: got 0/OK and 0/OK
+  FAIL 49c: expected exit 1 matching /^FAIL blankbrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$/, got exit 0: OK
+  -----
+  46 passed, 5 failed          # exit 1; 33, 34a and 34b red for the same collateral reason as above
+  ```
+
+- **The fix**, the same read-the-file shape the settings loop already uses (cases 48a/48b):
+
+  ```sh
+  brief="${dir}AGENTS.md"
+  if [ ! -e "$brief" ]; then
+    echo "FAIL $name: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)"; fail=1
+  else
+    err=$(cat "$brief" 2>&1); status=$?
+    if [ "$status" -gt 0 ]; then
+      echo "FAIL $name: $brief cannot read brief: ${err#cat: }"; fail=1
+    elif ! printf '%s' "$err" | grep -q '[^[:space:]]'; then
+      echo "FAIL $name: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)"; fail=1
+    fi
+  fi
+  ```
+
+  A missing brief keeps the rule-3 message 44 and 45b already pinned; an unreadable one gets a new
+  `cannot read brief: <reason>` line in 0.13's wording, with cat's `cat: ` prefix stripped so the
+  path is not printed twice. `find` was again deliberately **not** given `-type f`: a directory in
+  a mod tree is itself a structure problem worth reporting, which is the reasoning the 0.13 entry
+  records for the Lua and settings checks.
+
+- **What was pinned**:
+  - 49a/49b (one `check_two`): 49a, a **directory** named `mods/dirbrief/AGENTS.md` next to a `.mod`,
+    FAILs with `cannot read brief: … Is a directory`; 49b, a real text brief with `chmod 000`, FAILs
+    with `cannot read brief: … Permission denied`.
+  - 49c: `mods/blankbrief/AGENTS.md` containing only spaces and tabs FAILs with the rule-3 message —
+    the false-positive guard that keeps 45a's one-line brief an `OK`.
+
+  After the fix, the same throwaway tree reports:
+
+  ```
+  FAIL dirbrief: mods/dirbrief/AGENTS.md cannot read brief: mods/dirbrief/AGENTS.md: Is a directory
+  FAIL perm: mods/perm/AGENTS.md cannot read brief: mods/perm/AGENTS.md: Permission denied
+  FAIL ws: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)
+  exit=1
+  ```
+
+  and the real repo's mod directory still prints `OK`, exit 0.
+
+- **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0;
+  `./scripts/test-validate.sh` → `51 passed, 0 failed`, exit 0 — 49 case numbers, 51 assertions
+  (case 34 still prints `PASS 34a` and `PASS 34b` as two `check` calls; 15a/15b, 18a/18b, 24a/24b,
+  27a/27b, 29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b, 43a/43b, 45a/45b, 46a/46b, 48a/48b and now
+  49a/49b each print one `check_two` line), up from 48 case numbers / 49 assertions in 0.13.
+  `KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh` prints `46 passed, 0 failed` (was 44).
+  `./scripts/test-records.py` prints `OK: 8 weapons, 12 benches, 13 settings` and
+  `./scripts/test-lua-settings.py` prints `19 passed, 0 failed` (lupa present on this machine).
+  Suite time measured three runs here: 8.78 s / 9.26 s / 9.27 s, against 8.31 s / 8.31 s / 8.33 s in
+  0.13 — the two extra `validate.sh` fixture runs (49a/49b, 49c) cost about a second; `./scripts/test.sh`
+  timed 9.43 s on the same machine.
+- See [docs/plans/brief-gate-reads-the-brief.md](docs/plans/brief-gate-reads-the-brief.md).
+- **Still TODO, by a human** (unchanged from 0.10): the `beastforge-weaponry.mod` binary in the FCS,
+  and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.13 — validate.sh no longer reports OK when one of its own checks crashes (2027-01-01)
 
 Repo-wide harness changes are recorded here because this is the repo's only changelog
