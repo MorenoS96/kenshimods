@@ -21,9 +21,16 @@ for dir in mods/*/; do
   # settings files anywhere under the mod dir, not just at its root. A line is blank, a
   # whole-line # comment, or KEY = value, and the value may not contain '#' - the in-game
   # reader takes everything after '=' as the value, so an inline comment is unparsable.
+  # grep exits 0 when it finds a bad line, 1 when every line is clean, and 2 when the path
+  # cannot be read (a directory named settings.txt, a chmod 000 file). The 2 must FAIL like
+  # the Lua and records checks, not print OK - grep's error went to stderr and was discarded.
   while IFS= read -r f; do
-    if grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*[^#]*)$|^[[:space:]]*$' "$f" >/dev/null; then
+    err=$(grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*[^#]*)$|^[[:space:]]*$' "$f" 2>&1)
+    status=$?
+    if [ "$status" -eq 0 ]; then
       echo "FAIL $name: $f has lines that are not KEY=value or # comments"; fail=1
+    elif [ "$status" -gt 1 ]; then
+      echo "FAIL $name: $f cannot read settings file: ${err#grep: }"; fail=1
     fi
   done < <(find "$dir" -name '*settings*.txt')
 
@@ -34,15 +41,20 @@ for dir in mods/*/; do
   # pass, in the order a Lua lexer reads, so a -- inside a string is not a line comment
   # and a `do` in a multi-line for header still belongs to that for (a stack pairs each
   # do with the innermost open for/while rather than a single flag).
+  # The heredoc's stderr is captured (2>&1) so a check that crashes - e.g. a directory named
+  # x.lua, or a chmod 000 file - reports FAIL instead of silently printing OK.
   # shortcut: the scanner only proves literals are closed and block keywords / repeat-until
   # balance - it does not check Lua syntax inside the code (no keyword, table or goto
   # validation); the upgrade path is compiling every file with lupa in scripts/test-lua-settings.py
   # or running `luac -p`.
   while IFS= read -r lua; do
-    err=$(python3 - "$lua" <<'PY'
+    err=$(python3 - "$lua" <<'PY' 2>&1
 import re, sys
 
-src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+try:
+    src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+except OSError as exc:
+    print("cannot read Lua file: %s" % exc); sys.exit(1)
 
 def strip_literals(src):
     """One left-to-right pass in Lua's order. Return (code, error) - error wins, code unused."""
@@ -142,7 +154,7 @@ PY
   # every record must have a non-empty name and string_id; a "weapons" array additionally
   # requires the craft-cost and damage-stat fields (docs/plans/...-validator.md schema).
   while IFS= read -r rec; do
-    err=$(python3 - "$rec" <<'PY'
+    err=$(python3 - "$rec" <<'PY' 2>&1
 import json, sys
 
 path = sys.argv[1]
