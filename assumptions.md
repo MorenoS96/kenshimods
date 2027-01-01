@@ -236,3 +236,36 @@
   throwaway tree (`/tmp/brief-gap`), so nothing in the repo was broken to demonstrate it.
 - No Kenshi, FCS or Lua runtime was needed: the gate is bash and coreutils. The
   `beastforge-weaponry.mod` binary and real meshes remain human steps (AGENTS.md rule 2).
+
+## Docs step: recording the crash-is-FAIL fix (CHANGELOG 0.13)
+
+- Resolved (auto): stderr is captured on **both** heredocs (`2>&1` on the Lua and the records
+  substitution), not only on the Lua one — the defect is "a check that crashes counts as passing",
+  so a crash in either check has to FAIL, and `2>&1` catches every uncaught Python exception, not
+  just the `IsADirectoryError`.
+- Resolved (auto): the Lua `open()` gets a `try/except OSError` printing `cannot read Lua file: <exc>`
+  because the records check already wraps its `open()` and reports `invalid JSON: <exc>`; matching the
+  existing pattern is smaller than inventing a second failure channel.
+- Resolved (auto): the substitution's exit status is not checked — `2>&1` already captures every
+  traceback, so the status adds nothing on real paths.
+- Resolved (auto): a missing `python3` is left out of scope — it is a CI setup failure, not a mod
+  problem, and pinning it would need a change to the runner.
+- Resolved (auto): `find` is not given `-type f` — a directory named `x.lua` is itself a
+  mod-structure problem, so reporting it is the root-cause fix; skipping it would hide the bug.
+- Resolved (auto): the fixture mod dirs are named `silentlua` (46a/46b) and `silentrecords` (47)
+  because the FAIL regexes anchor on the mod name (`^FAIL silentlua: …`).
+- Resolved (auto): no fifth check script; the new cases go into `scripts/test-validate.sh`, since
+  case 36 pins that every file in `scripts/` appears in a `run_check` line of `test.sh`.
+- Resolved (auto): `lupa` is still not required by the gate — `validate.sh` stays bash, coreutils
+  and python3 stdlib, as in 0.10 and 0.12.
+- Resolved (auto): the changelog version is 0.13 dated 2027-01-01, since the 0.12 entry is dated
+  2026-12-31 and this fix landed on 2027-01-01.
+- Resolved (auto): the counts quoted are measured on this branch, not the prompt's estimate —
+  `./scripts/test.sh` `4 checks, 4 green` exit 0; `./scripts/test-validate.sh` `48 passed, 0 failed`
+  (47 case numbers, 48 PASS lines); `43 passed, 0 failed` with `KENSHIMOD_NO_SELFTEST=1`;
+  `./scripts/test-records.py` `OK: 8 weapons, 12 benches, 13 settings`; `./scripts/test-lua-settings.py`
+  `19 passed, 0 failed`.
+- Resolved (auto): this step changed documentation only — no script, record, settings or `.lua` file
+  was touched, so the subtask 1 commit (`7a000e4`) is the only code change in the job.
+- No Kenshi, FCS or Lua runtime was needed: the gate is bash and coreutils. The
+  `beastforge-weaponry.mod` binary and real meshes stay human steps (AGENTS.md rule 2).

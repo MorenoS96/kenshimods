@@ -1,64 +1,89 @@
-# result — docs step: recording the brief gate (CHANGELOG 0.12)
+# result — docs step: recording the crash-is-FAIL fix (CHANGELOG 0.13)
 
 Files touched: `CHANGELOG-beastforge-weaponry.md`, `README.md`, `AGENTS.md`,
-`mods/beastforge-weaponry/README.md`, `docs/plans/mod-brief-gate.md`, `assumptions.md`,
-`result.md`. Nothing under `scripts/`, `.github/`, `mods/**/records/`, any settings file, any
-`.lua`, or any `mods/**/AGENTS.md` brief was changed — this step is documentation only.
+`docs/plans/validate-check-crashes-fail.md` (new), `assumptions.md`, `result.md`. Nothing
+under `scripts/`, `mods/`, `.github/` or any other doc was changed — this step is documentation
+only; the code change is subtask 1's commit `7a000e4`.
 
 ## Which step this is, and why it was the logical next one
 
-`docs/plans/mod-brief-gate.md` splits the job in two. Subtask 1 (already merged on this branch,
-commit `250420f`) added the rule-3 check to `scripts/validate.sh` and pinned it with cases 44 and
-the 45a/45b pair. Subtask 2 is this one: record the change where the repo keeps its record — the
-changelog, the two READMEs, AGENTS.md, the plan note, assumptions and this file. It is sequenced
-after 1 because it quotes 1's real terminal output.
+`docs/plans/validate-sh-crash-silent-fix.md` splits the job in two. Subtask 1 (already merged on
+this branch, commit `7a000e4`) added fixtures 46a/46b and 47 to `scripts/test-validate.sh` and
+patched `scripts/validate.sh` so a check that crashes reports FAIL instead of OK. Subtask 2 is this
+one: record the change the way the repo keeps its record — changelog, README, AGENTS.md, plan note,
+assumptions and this file. It is sequenced after 1 because it quotes 1's real terminal output.
 
-Why closing the rule-3 gap was the step to take at all: the repo's remaining roadmap is almost
-entirely human work. Every `Still TODO, by a human` bullet in `CHANGELOG-beastforge-weaponry.md`
-(0.10 and 0.11) is the `beastforge-weaponry.mod` binary in the FCS and real Beastforge meshes
-instead of vanilla placeholder meshes. The FCS is a Windows GUI app under Proton and there is no
-Lua interpreter here (AGENTS.md rule 2), so those stay with a human. The last agent-doable roadmap
-items were 0.10 (validate.sh catching unfinished Lua literals) and 0.11 (test-records.py resolving
-the six Beastforge bench meshes), both done. What was left that a script could still enforce was
-AGENTS.md rule 3 — "Every mod directory must have a `AGENTS.md` brief describing the idea" — which
-the gate never checked. This step does not change behaviour; it makes the record match the code.
+Why closing the silent-crash gap was the step to take at all: the remaining roadmap is human work.
+Every `Still TODO, by a human` bullet in `CHANGELOG-beastforge-weaponry.md` (0.10, 0.11, 0.12 and
+now 0.13) is the `beastforge-weaponry.mod` binary built in the FCS and real Beastforge meshes
+instead of vanilla placeholder meshes. The FCS is a Windows GUI app under Proton and there is no Lua
+interpreter here (AGENTS.md rule 2), so those stay with a human. The last agent-doable roadmap items
+were 0.10 (unfinished Lua literals), 0.11 (test-records.py resolving the six Beastforge bench
+meshes) and 0.12 (the per-mod AGENTS.md brief), all done. What was left that a script could still
+fix was a bug in the gate itself: two of its checks throw away their own failures, so a mod dir
+containing a directory named `x.lua`, or an unreadable file, passed silently. That is the smallest
+remaining improvement a machine can make here, and it was done test-first like the three previous
+jobs. This step does not change behaviour; it makes the record match the code.
 
 ## The gap, reproduced (not read from the code)
 
-Validator as of commit `9795e6f` (before the gate), run in a throwaway tree containing one mod dir
-whose only content is a valid `records/weapons.json`:
+`scripts/validate.sh` keeps only stdout from two Python heredocs:
+
+```sh
+err=$(python3 - "$lua" <<'PY'
+import re, sys
+src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+...
+PY
+)
+if [ -n "$err" ]; then echo "FAIL $name: $lua $err"; fail=1; fi
+```
+
+Run against the gate as of commit `2c3afb3` in a throwaway tree (`/tmp/crashgap/tree`) whose only mod
+dir has an `AGENTS.md` brief and a **directory** named `mods/silentlua/scripts/init/x.lua`:
 
 ```
-$ cd /tmp/brief-gap && bash /tmp/pre-fix-validate.sh
+$ bash /tmp/crashgap/pre-fix-validate.sh
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+IsADirectoryError: [Errno 21] Is a directory: 'mods/silentlua/scripts/init/x.lua'
 OK
 exit=0
 ```
 
-Subtask 1 wrote the fixtures red first. Re-measured here by copying the branch to `/tmp/red-proof`
-and checking out `scripts/validate.sh` at `9795e6f` inside that copy, so the gate is absent but the
-new cases are present:
+`chmod 000` on a genuinely unbalanced `x.lua` is the same shape and hides a real syntax error:
+`PermissionError: [Errno 13] Permission denied: 'mods/perm/scripts/init/x.lua'`, then `OK`, `exit=0`.
+The records check in the same script already reported its own failure (`FAIL silentrecords: …
+records/x.json: invalid JSON: [Errno 21] Is a directory …`, exit 1) because it wraps `open()` in
+`try/except` — the Lua check did not, and neither captured stderr.
+
+The fixtures were written red first. Re-measured here by copying the branch to `/tmp/redproof` and
+checking out `scripts/validate.sh` at `2c3afb3` inside that copy, so the new cases run against the
+unpatched gate:
 
 ```
-FAIL 44: expected exit 1 matching '^FAIL nobrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$', got exit 0: OK
-FAIL 45a/45b: got 0/OK and 0/OK
+FAIL 46a/46b: got 0/OK and 0/OK
 -----
-41 passed, 5 failed
+44 passed, 4 failed
 ```
 
-(33, 34a and 34b were red too: those cases run a copy of this repo through the unpatched
-`validate.sh`, which had no brief to find — `FAIL 33: expected exit 0 matching /^4 checks, 4 green$`,
-`got exit 1` and the two 34 lines.) With the gate in place, the rule bites — the brief removed from a
-working copy, then restored:
+(33, 34a and 34b were red in the same run — those cases run a copy of this repo through `test.sh`,
+whose inner suite then contains the red case; the 0.12 entry recorded the same collateral. Case 47
+was green immediately, since the records path already behaves, and it is pinned to keep the two
+checks symmetric.)
+
+After the fix, the same throwaway tree reports:
 
 ```
-$ cp mods/beastforge-weaponry/AGENTS.md /tmp/brief-backup && rm mods/beastforge-weaponry/AGENTS.md
-$ bash scripts/validate.sh; echo $?
-FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)
-1
-$ # brief restored, validate.sh prints OK, exit 0
+FAIL silentlua: mods/silentlua/scripts/init/x.lua cannot read Lua file: [Errno 21] Is a directory: 'mods/silentlua/scripts/init/x.lua'
+FAIL perm2: mods/perm2/scripts/init/x.lua cannot read Lua file: [Errno 13] Permission denied: 'mods/perm2/scripts/init/x.lua'
+exit=1
 ```
 
-## Checks run on this branch (after the docs edits)
+and a genuinely unbalanced file still FAILs on its own terms:
+`FAIL unbal: mods/unbal/scripts/init/x.lua block keywords unbalanced (opens=1 ends=0)`.
+
+## Checks run on this branch
 
 ```
 $ ./scripts/test.sh
@@ -73,47 +98,48 @@ exit=0
 $ ./scripts/test-validate.sh
 PASS 1
 …
-PASS 43a + 43b
-PASS 44
 PASS 45a + 45b
+PASS 46a + 46b
+PASS 47
 -----
-46 passed, 0 failed
-exit=0              # 45 case numbers, 46 PASS lines
+48 passed, 0 failed
+exit=0              # 47 case numbers, 48 PASS lines
 
 $ KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh
-41 passed, 0 failed
+43 passed, 0 failed
 exit=0
+
+$ ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+
+$ ./scripts/test-lua-settings.py
+19 passed, 0 failed
 ```
 
-Timing, measured three runs each: `./scripts/test-validate.sh` 7.16 s / 7.54 s / 7.55 s on the
-pre-gate commit `9795e6f` and 8.08 s / 8.08 s / 8.10 s on this branch — the three extra
-`validate.sh` fixture runs (case 44, plus both halves of 45a/45b) add about a second.
-`./scripts/test.sh` timed 7.2 s / 7.8 s before and 6.7 s / 7.8 s / 8.3 s after: same order, noisy on
-this machine. The counts written into README.md, AGENTS.md, CHANGELOG 0.12 and the plan note are
-these measured numbers: 45 case numbers / 46 assertions (case 34 prints two `check` lines; the
-15a/15b, 18a/18b, 24a/24b, 27a/27b, 29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b, 43a/43b and
-45a/45b pairs each print one `check_two` line), up from 43/44 in 0.11.
+Timing, measured three runs: `./scripts/test-validate.sh` 8.31 s / 8.31 s / 8.33 s on this branch,
+against 8.08 s / 8.08 s / 8.10 s measured for 0.12 — the three extra `validate.sh` fixture runs
+(46a, 46b, 47) add about a quarter of a second. The counts written into README.md, AGENTS.md,
+CHANGELOG 0.13 and the plan note are these measured numbers: 47 case numbers / 48 assertions (case
+34 prints two `check` lines; the 15a/15b, 18a/18b, 24a/24b, 27a/27b, 29a/29b, 32a/32b, 38a/38b,
+40a/40b, 41a/41b, 43a/43b, 45a/45b and 46a/46b pairs each print one `check_two` line), up from
+45/46 in 0.12.
 
 ## What the docs now say
 
-- **CHANGELOG 0.12** (new entry at the top): the gap, the before/after reproduction above, the red
-  run, what cases 44 and 45a/45b pin, the `fixture()` change that keeps the older 44 assertions
-  green, the `RUNNER=run_validate` reset, the verification output including the real
-  `FAIL beastforge-weaponry: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)` line, and the
-  `Still TODO, by a human` bullet carried forward unchanged from 0.10/0.11.
-- **README.md / AGENTS.md**: `validate.sh` now described as checking that every mod directory has a
-  non-empty `AGENTS.md` brief; counts updated to 45 case numbers / 46 assertions; cases 44 and the
-  45a/45b pair named alongside 33–36, 37–41 and 42/43a/43b.
-- **mods/beastforge-weaponry/README.md**: its Checks section notes that the mod's own `AGENTS.md`
-  brief is now required by the gate, and that a `README.md` alone does not satisfy rule 3.
-- **docs/plans/mod-brief-gate.md**: the plan note (written in the planning commit `9795e6f`) now
-  carries the measured suite-time numbers, an "Alternatives rejected" section (fifth check script,
-  accepting `README.md`, pinning `test-records.py`'s consistency rules with fixtures, compiling
-  every `.lua` with `lupa`, adding `records/scraps.json`, vendoring meshes) and a
-  "Done when — measured on this branch" checklist, matching
-  `docs/plans/beastforge-bench-mesh-resolution.md`.
-- **assumptions.md**: one line per decision (README is not a brief, zero-byte is not a brief, cases
-  in `test-validate.sh` not a fifth script, `fixture()` emits the brief, counts are measured).
+- **CHANGELOG 0.13** (new entry at the top): the gap, the pre-fix traceback plus `OK` / `exit=0`, the
+  red run (`FAIL 46a/46b: got 0/OK and 0/OK`, `44 passed, 4 failed`), the three-line fix, what cases
+  46a/46b and 47 pin, the after-fix `FAIL … cannot read Lua file: [Errno 21] Is a directory: …` line,
+  the measured verification output, and the `Still TODO, by a human` bullet carried forward unchanged.
+- **README.md / AGENTS.md**: `validate.sh` now described as reporting FAIL when one of its own checks
+  crashes (unreadable Lua file, unreadable records file); counts updated to 47 case numbers / 48
+  assertions; cases 46a/46b and 47 named alongside 33–36, 37–41, 42/43a/43b and 44/45a/45b.
+- **docs/plans/validate-check-crashes-fail.md**: the record note — what and why, the evidence, the
+  decisions (stderr captured on both heredocs; `try/except OSError` in the Lua check mirroring the
+  records check; no `-type f` on the `find`; fixtures in `test-validate.sh` because case 36 pins the
+  four checks; `lupa` still not required) and the alternatives rejected (checking the substitution's
+  exit status; failing when `python3` is missing; making `test-lua-settings.py` fail without `lupa`;
+  verifying scrap/bench names against `BBGoatsBeastforge.mod`), with "Open questions: None".
+- **assumptions.md**: one line per decision, in the existing `Resolved (auto): …` style.
 
 ## No Kenshi, FCS or Lua runtime was needed
 

@@ -1,5 +1,105 @@
 # Changelog — Beastforge Weaponry
 
+## 0.13 — validate.sh no longer reports OK when one of its own checks crashes (2027-01-01)
+
+Repo-wide harness changes are recorded here because this is the repo's only changelog
+(precedent: the 0.6, 0.9, 0.10, 0.11 and 0.12 entries).
+
+- **The gap**: two of `scripts/validate.sh`'s checks run a Python heredoc and keep only its
+  **stdout**:
+
+  ```sh
+  err=$(python3 - "$lua" <<'PY'
+  import re, sys
+  src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+  ...
+  PY
+  )
+  if [ -n "$err" ]; then echo "FAIL $name: $lua $err"; fail=1; fi
+  ```
+
+  If the check itself crashes, the traceback goes to stderr — unseen — `err` stays empty, and the
+  gate prints `OK` with exit 0. Reproduced on this machine against the gate as of commit `2c3afb3`,
+  in a throwaway tree whose only mod dir has a brief and a **directory** named
+  `mods/silentlua/scripts/init/x.lua` (`find -name '*.lua' -size +0` matches directories too):
+
+  ```
+  $ cd /tmp/crashgap/tree && bash /tmp/crashgap/pre-fix-validate.sh
+  Traceback (most recent call last):
+    File "<stdin>", line 3, in <module>
+  IsADirectoryError: [Errno 21] Is a directory: 'mods/silentlua/scripts/init/x.lua'
+  OK
+  exit=0
+  ```
+
+  `chmod 000` on a genuinely unbalanced `x.lua` is the same shape, and it hides a real syntax error:
+
+  ```
+  Traceback (most recent call last):
+    File "<stdin>", line 3, in <module>
+  PermissionError: [Errno 13] Permission denied: 'mods/perm/scripts/init/x.lua'
+  OK
+  exit=0
+  ```
+
+  The `records/*.json` check in the same script already reports its own failures because it wraps
+  `open()` in `try/except`; the Lua check did not, and neither heredoc captured stderr.
+
+- **Red first**: cases 46a/46b and 47 were written into `scripts/test-validate.sh` before the fix.
+  Re-measured here by copying the branch to `/tmp/redproof` and checking out `scripts/validate.sh`
+  at `2c3afb3` inside that copy, so the new cases run against the unpatched gate:
+
+  ```
+  FAIL 46a/46b: got 0/OK and 0/OK
+  -----
+  44 passed, 4 failed
+  ```
+
+  (33, 34a and 34b were red in the same run for the collateral reason the 0.12 entry recorded: they
+  feed a copy of this repo through `test.sh`, whose inner suite now contains the red case. Case 47
+  was green straight away — the records path already behaved — and is pinned so the two checks stay
+  symmetric.)
+
+- **The fix**, three lines in `scripts/validate.sh`:
+  - `2>&1` on both `err=$(python3 - … <<'PY'` substitutions, so any traceback becomes a FAIL line
+    instead of disappearing;
+  - `try: src = open(...) except OSError as exc: print("cannot read Lua file: %s" % exc); sys.exit(1)`
+    around the Lua `open()`, mirroring the records check's `invalid JSON: …`, so the FAIL line names
+    the file and the reason in the script's own voice rather than a traceback;
+  - deliberately **not** `find … -type f`: a directory named `x.lua` is itself a mod-structure
+    problem, and skipping it silently would hide the bug instead of reporting it.
+
+- **What was pinned**:
+  - 46a/46b (one `check_two`): 46a, a directory named `mods/silentlua/scripts/init/x.lua`, FAILs with
+    `cannot read Lua file`; 46b, an ordinary readable, balanced `.lua`, still prints `OK` — the
+    false-positive guard.
+  - 47: `mods/silentrecords/records/x.json` as a directory FAILs with `invalid JSON: … Is a directory`.
+
+  After the fix, the same throwaway tree reports:
+
+  ```
+  FAIL silentlua: mods/silentlua/scripts/init/x.lua cannot read Lua file: [Errno 21] Is a directory: 'mods/silentlua/scripts/init/x.lua'
+  FAIL perm2: mods/perm2/scripts/init/x.lua cannot read Lua file: [Errno 13] Permission denied: 'mods/perm2/scripts/init/x.lua'
+  exit=1
+  ```
+
+  and a genuinely unbalanced file still FAILs on its own terms:
+  `FAIL unbal: mods/unbal/scripts/init/x.lua block keywords unbalanced (opens=1 ends=0)`.
+
+- **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0;
+  `./scripts/test-validate.sh` → `48 passed, 0 failed`, exit 0 — 47 case numbers, 48 assertions
+  (case 34 still prints `PASS 34a` and `PASS 34b` as two `check` calls; the 15a/15b, 18a/18b,
+  24a/24b, 27a/27b, 29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b, 43a/43b, 45a/45b and 46a/46b pairs
+  each print one `check_two` line), up from 45/46 in 0.12. `KENSHIMOD_NO_SELFTEST=1
+  ./scripts/test-validate.sh` prints `43 passed, 0 failed` (was 41). `./scripts/test-records.py`
+  prints `OK: 8 weapons, 12 benches, 13 settings` and `./scripts/test-lua-settings.py` prints
+  `19 passed, 0 failed` (lupa present on this machine). Suite time measured three runs here: 8.31 s /
+  8.31 s / 8.33 s, against 8.08 s / 8.08 s / 8.10 s in 0.12 — the three extra `validate.sh` fixture
+  runs (46a, 46b, 47) cost about a quarter of a second.
+- See [docs/plans/validate-check-crashes-fail.md](docs/plans/validate-check-crashes-fail.md).
+- **Still TODO, by a human** (unchanged from 0.10): the `beastforge-weaponry.mod` binary in the FCS,
+  and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.12 — validate.sh now requires a brief in every mod directory (2026-12-31)
 
 Repo-wide harness changes are recorded here because this is the repo's only changelog
