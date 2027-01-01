@@ -1,31 +1,40 @@
-# result — the brief gate reads the brief (fixtures 49a/49b/49c)
+# result — 0.14: the brief gate now reads the brief
 
-Files touched: `scripts/validate.sh`, `scripts/test-validate.sh`, `assumptions.md`, `result.md`.
-Nothing under `mods/`, `.github/` or `docs/` was changed, and `scripts/test.sh`,
-`scripts/test-records.py`, `scripts/test-lua-settings.py` were left alone.
+## The step chosen
+
+`scripts/validate.sh`'s AGENTS.md-brief check was the last check in the gate that still passed on
+bytes it never opened. Subtask 1 replaced `[ ! -s "$dir"AGENTS.md ]` with a read of the brief, pinned
+by fixtures 49a/49b/49c; this step recorded the change in `CHANGELOG-beastforge-weaponry.md` (new
+`## 0.14` entry), `README.md`, `AGENTS.md`, `mods/beastforge-weaponry/README.md`,
+`docs/plans/brief-gate-reads-the-brief.md`, `assumptions.md` and this file.
+
+## Why this is the logical next step
+
+Every remaining `Still TODO, by a human` bullet in the changelog is out of an agent's reach per
+AGENTS.md rule 2: the `beastforge-weaponry.mod` binary has to be built by hand in the FCS (a Windows
+GUI app under Proton), and real Beastforge meshes need the same editor. The last agent-doable items
+were 0.10 (Lua literals), 0.11 (bench-mesh resolution), 0.12 (the brief rule itself) and 0.13
+(crashes reporting FAIL). 0.14 is the same bug class, one check away, in the same script — and it is
+fully testable headlessly, since the gate is bash plus coreutils.
 
 ## The gap, reproduced (not read from the code)
 
-`scripts/validate.sh` as of `ff92125`, run in a throwaway tree whose three mod dirs each hold a
-`.mod`, one with `AGENTS.md` as a **directory**, one with `AGENTS.md` containing only `   \n\t\n`,
-one with real text and `chmod 000`:
+`scripts/validate.sh` as of `ff92125`, run in a throwaway tree (`/tmp/briefgap2/tree`) with three mod
+dirs, each holding a `.mod`: `dirbrief` with `AGENTS.md` as a **directory**, `ws` with six bytes of
+spaces and tabs, `perm` with real text and `chmod 000`:
 
 ```
-$ bash scripts/validate.sh
+$ cd /tmp/briefgap2/tree && bash /tmp/briefgap2/pre-validate.sh
 OK
 exit=0
-$ cat mods/perm/AGENTS.md
-cat: mods/perm/AGENTS.md: Permission denied
 ```
 
-`[ ! -s "$dir"AGENTS.md ]` is false for a directory and for a whitespace-only file, and it never
-opens the file, so the unreadable brief is never even noticed. All three print OK.
+All three printed OK; `cat` on the third one says `Permission denied`. The gate never opened it.
 
 ## Red first
 
-Cases 49a/49b/49c were added to `scripts/test-validate.sh` before the fix and run against the
-unpatched gate (`/tmp/redproof49`, `scripts/validate.sh` checked out at `ff92125`, the new
-fixtures on top):
+Cases 49a/49b/49c were added to `scripts/test-validate.sh` before the patch and run against the
+unpatched gate (branch copy `/tmp/redproof49b`, `scripts/validate.sh` checked out at `ff92125`):
 
 ```
 FAIL 49a/49b: got 0/OK and 0/OK
@@ -35,20 +44,17 @@ FAIL 49c: expected exit 1 matching /^FAIL blankbrief: missing a non-empty AGENTS
 exit=1
 ```
 
-The three extra reds are 33, 34a and 34b, the collateral effect the 0.12/0.13 entries already
-recorded: they feed a copy of the repo through `test.sh`, whose inner suite then contains the red
-case. 49a, 49b and 49c are red on their own.
+The other three reds are 33, 34a and 34b, the `test.sh` collateral the 0.12/0.13 entries already
+record. 49a, 49b and 49c are red on their own.
 
 ## The fix
 
-The four-line `[ -s ]` check in `validate.sh` becomes the read-the-file shape the settings loop
-already uses (cases 46-48): if the path does not exist, FAIL as before; otherwise `cat` it with
-stderr captured, FAIL with `cannot read brief: <reason>` when `cat` fails (the `cat: ` prefix is
-stripped so the path is not repeated twice), and FAIL with the rule-3 message when the content has
-no non-whitespace character. `find` was not given `-type f` — a directory inside a mod tree is
-itself a structure problem worth reporting, the same decision as 0.13.
-
-After the fix the same throwaway tree reports:
+The four-line `[ -s ]` check became the read-the-file shape the settings loop already uses (48a/48b):
+if the path does not exist, FAIL with the rule-3 message as before; otherwise `cat` it with stderr
+captured, FAIL `cannot read brief: <reason>` when `cat` fails (`cat: ` stripped so the path is not
+printed twice), and FAIL with the rule-3 message when the content has no non-whitespace character.
+`find` was deliberately not given `-type f` — a directory in a mod tree is itself a structure problem
+worth reporting, the same decision as 0.13. The same throwaway tree now reports:
 
 ```
 FAIL dirbrief: mods/dirbrief/AGENTS.md cannot read brief: mods/dirbrief/AGENTS.md: Is a directory
@@ -57,25 +63,9 @@ FAIL ws: missing a non-empty AGENTS.md brief (AGENTS.md rule 3)
 exit=1
 ```
 
-49b's `chmod 000` fixture reads fine on this machine only because fixtures run as an ordinary user
-(uid 1000); it was reproduced by hand and pinned as written. If a future runner executes fixtures
-as root, 49b would need the directory-shaped variant — 49a is the load-bearing assertion.
-
-## Checks run on this branch
+## Checks run on this branch (measured, not estimated)
 
 ```
-$ ./scripts/test-validate.sh
-PASS 48a + 48b
-PASS 49a + 49b
-PASS 49c
------
-51 passed, 0 failed
-exit=0              # 49 case numbers, 51 PASS lines
-
-$ KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh
-46 passed, 0 failed
-exit=0
-
 $ ./scripts/test.sh
 GREEN ./scripts/validate.sh
 GREEN ./scripts/test-validate.sh
@@ -85,15 +75,35 @@ GREEN ./scripts/test-lua-settings.py
 4 checks, 4 green
 exit=0
 
-$ bash scripts/validate.sh          # the real repo, mods/ untouched
+$ ./scripts/test-validate.sh
+PASS 49a + 49b
+PASS 49c
+-----
+51 passed, 0 failed            # 49 case numbers, 51 assertions; was 48 case numbers / 49 assertions
+exit=0
+
+$ KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh
+46 passed, 0 failed
+exit=0
+
+$ ./scripts/test-records.py
+OK: 8 weapons, 12 benches, 13 settings
+
+$ ./scripts/test-lua-settings.py
+19 passed, 0 failed            # lupa present on this machine
+
+$ bash scripts/validate.sh     # the real repo, mods/ untouched
 OK
 exit=0
 ```
 
-## Not done here
+Suite time: `test-validate.sh` measured 8.78 s / 9.26 s / 9.27 s on this machine (8.31 s in 0.13);
+`./scripts/test.sh` timed 9.43 s.
 
-- `AGENTS.md`, `README.md` and `CHANGELOG-beastforge-weaponry.md` still say 48 case numbers / 49
-  assertions; the step restricted the change to the two scripts, so the counts belong to the docs
-  step.
-- No Kenshi, FCS or Lua runtime was needed: the gate is bash and coreutils. The binary
-  `beastforge-weaponry.mod` and real meshes stay human steps (AGENTS.md rule 2).
+## Still a human step
+
+No Kenshi, FCS or Lua runtime was needed for this change — the gate is bash and coreutils. But
+`mods/beastforge-weaponry/beastforge-weaponry.mod` still has to be built by hand in the Forgotten
+Construction Set, and the records still reference vanilla placeholder meshes instead of real
+Beastforge meshes (AGENTS.md rule 2). Those are the changelog's remaining "Still TODO, by a human"
+bullets.

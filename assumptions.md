@@ -312,3 +312,24 @@
 - Resolved (auto): the whitespace test is `grep -q '[^[:space:]]'` on the captured content rather than
   `-s`, so a brief of only spaces and tabs FAILs like a missing one, and an empty brief (45b) keeps
   the same message as before.
+## 0.14 docs round (changelog, README, AGENTS.md, mod README, plan note)
+
+- Resolved (auto): a brief of only spaces and tabs counts as missing, and reuses the existing
+  "missing a non-empty AGENTS.md brief (AGENTS.md rule 3)" message so cases 44 and 45b stay pinned
+  unchanged; rule 3's wording in AGENTS.md itself is not edited.
+- Resolved (auto): an unreadable brief reports `FAIL <mod>: <path> cannot read brief: <reason>` —
+  0.13's `cannot read <thing> file: <reason>` shape, with cat's `cat: ` prefix stripped so the path
+  is not printed twice.
+- Resolved (auto): no `-type f` on the `find` calls, same decision as 0.13. The adjacent gap it would
+  also close — a directory named `x.mod` passing check 1 — is deliberately deferred to a later job,
+  one behaviour change per job.
+- Resolved (auto): 49b's `chmod 000` fixture is valid on this machine (fixtures run as uid 1000 and
+  `cat` prints "Permission denied"); if a future runner executes fixtures as root, 49b should be
+  swapped for a directory-shaped unreadable brief, since 49a is the load-bearing assertion.
+- Resolved (auto): the counts written into the changelog, README and AGENTS.md are measured on this
+  branch, not carried over from the prompt: `./scripts/test.sh` `4 checks, 4 green` exit 0;
+  `./scripts/test-validate.sh` `51 passed, 0 failed` (49 case numbers, 51 assertions);
+  `KENSHIMOD_NO_SELFTEST=1` `46 passed, 0 failed`; `test-records.py` `OK: 8 weapons, 12 benches, 13
+  settings`; `test-lua-settings.py` `19 passed, 0 failed`.
+- Resolved (auto): this step touched only the seven named docs; nothing under `scripts/` was
+  modified, so subtask 1's commit stands on its own.
