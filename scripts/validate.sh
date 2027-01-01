@@ -21,9 +21,16 @@ for dir in mods/*/; do
   # settings files anywhere under the mod dir, not just at its root. A line is blank, a
   # whole-line # comment, or KEY = value, and the value may not contain '#' - the in-game
   # reader takes everything after '=' as the value, so an inline comment is unparsable.
+  # grep exits 0 when it finds a bad line, 1 when every line is clean, and 2 when the path
+  # cannot be read (a directory named settings.txt, a chmod 000 file). The 2 must FAIL like
+  # the Lua and records checks, not print OK - grep's error went to stderr and was discarded.
   while IFS= read -r f; do
-    if grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*[^#]*)$|^[[:space:]]*$' "$f" >/dev/null; then
+    err=$(grep -vE '^[[:space:]]*(#.*|[A-Za-z0-9_]+[[:space:]]*=[[:space:]]*[^#]*)$|^[[:space:]]*$' "$f" 2>&1)
+    status=$?
+    if [ "$status" -eq 0 ]; then
       echo "FAIL $name: $f has lines that are not KEY=value or # comments"; fail=1
+    elif [ "$status" -gt 1 ]; then
+      echo "FAIL $name: $f cannot read settings file: ${err#grep: }"; fail=1
     fi
   done < <(find "$dir" -name '*settings*.txt')
 
