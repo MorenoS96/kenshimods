@@ -17,7 +17,9 @@
 # unfinished Lua string and long-comment literals (cases 37-39), level-0 long strings (40a/40b),
 # raw newlines inside short strings (41a/41b),
 # a Lua file that cannot be read (a directory named *.lua) FAILs with "cannot read Lua file"
-# instead of silently passing (cases 46a/46b), and a records file that is a directory FAILs (47),
+# instead of silently passing (cases 46a/46b), a records file that is a directory FAILs (47), and
+# a settings file grep cannot read (a directory named settings.txt) FAILs with "cannot read
+# settings file" instead of printing grep's error and still reporting OK (cases 48a/48b),
 # the AGENTS.md brief required in every mod directory (cases 44, 45a/45b),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
@@ -472,6 +474,18 @@ fixture 47 silentrecords
 mkdir -p "$TMP/47/mods/silentrecords/records/x.json"
 run_validate 47
 check 47 1 '^FAIL silentrecords: .*records/x\.json: invalid JSON: .*Is a directory'
+
+# ---- case 48: the settings check must not silently pass when grep cannot read the file ----
+# 48a/48b. a DIRECTORY named settings.txt makes grep exit 2 ("Is a directory"), which used to
+# print grep's error and still report OK; an ordinary readable settings file still passes
+# (false-positive guard).
+fixture 48a silentsettings
+: > "$TMP/48a/mods/silentsettings/silentsettings.mod"
+mkdir -p "$TMP/48a/mods/silentsettings/settings.txt"
+fixture 48b readablesettings
+: > "$TMP/48b/mods/readablesettings/readablesettings.mod"
+printf 'KEY = value\n# a whole-line comment\n\n' > "$TMP/48b/mods/readablesettings/settings.txt"
+check_two 48a 1 '^FAIL silentsettings: .*settings\.txt cannot read settings file: .*Is a directory' 48b 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"
