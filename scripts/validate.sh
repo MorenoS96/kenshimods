@@ -34,15 +34,20 @@ for dir in mods/*/; do
   # pass, in the order a Lua lexer reads, so a -- inside a string is not a line comment
   # and a `do` in a multi-line for header still belongs to that for (a stack pairs each
   # do with the innermost open for/while rather than a single flag).
+  # The heredoc's stderr is captured (2>&1) so a check that crashes - e.g. a directory named
+  # x.lua, or a chmod 000 file - reports FAIL instead of silently printing OK.
   # shortcut: the scanner only proves literals are closed and block keywords / repeat-until
   # balance - it does not check Lua syntax inside the code (no keyword, table or goto
   # validation); the upgrade path is compiling every file with lupa in scripts/test-lua-settings.py
   # or running `luac -p`.
   while IFS= read -r lua; do
-    err=$(python3 - "$lua" <<'PY'
+    err=$(python3 - "$lua" <<'PY' 2>&1
 import re, sys
 
-src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+try:
+    src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+except OSError as exc:
+    print("cannot read Lua file: %s" % exc); sys.exit(1)
 
 def strip_literals(src):
     """One left-to-right pass in Lua's order. Return (code, error) - error wins, code unused."""
@@ -142,7 +147,7 @@ PY
   # every record must have a non-empty name and string_id; a "weapons" array additionally
   # requires the craft-cost and damage-stat fields (docs/plans/...-validator.md schema).
   while IFS= read -r rec; do
-    err=$(python3 - "$rec" <<'PY'
+    err=$(python3 - "$rec" <<'PY' 2>&1
 import json, sys
 
 path = sys.argv[1]
