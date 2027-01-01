@@ -35,6 +35,25 @@ exit=1
 
 The patched script still prints `OK`, exit 0, against the real repo's mod directories.
 
+Subtask 1 pinned the behaviour red first. Measured on this branch by copying it to `/tmp/redproof49b`
+and checking out `scripts/validate.sh` at `ff92125` inside the copy, keeping the new fixtures:
+
+```
+FAIL 49a/49b: got 0/OK and 0/OK
+FAIL 49c: expected exit 1 matching /^FAIL blankbrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$/, got exit 0: OK
+-----
+46 passed, 5 failed        # exit 1; 33, 34a and 34b are the usual test.sh collateral
+```
+
+After the patch, on this branch:
+
+```
+./scripts/test-validate.sh                          -> 51 passed, 0 failed   exit 0  (49 case numbers, 51 assertions)
+KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh  -> 46 passed, 0 failed   exit 0
+./scripts/test.sh                                   -> 4 checks, 4 green     exit 0
+bash scripts/validate.sh on the real repo           -> OK                    exit 0
+```
+
 ## Design decisions
 
 1. **Reuse the existing message for the blank case.** Cases 44 and 45b already pin "missing a
@@ -53,6 +72,21 @@ The patched script still prints `OK`, exit 0, against the real repo's mod direct
    an `AGENTS.md`, so the directory case must `rm` it before `mkdir`ing the directory of the same
    name — that ordering is part of the prompt because getting it wrong is how the naive fixture
    silently passes.
+
+## Alternatives rejected
+
+- **`find … -type f` on the `find` calls.** It would sweep the whole gate clean in one go, and it would
+  also catch a directory named `x.mod` passing check 1 (`find "$dir" -name '*.mod'` matches a
+  directory called `x.mod` today). Rejected here for the same reason 0.13 rejected it for the Lua and
+  settings checks — a directory inside a mod tree is a structure problem the check that touches it
+  should name — and because one behaviour change per job keeps the fixture set reviewable. The `*.mod`
+  case is deferred to a later job that can pin it with its own fixtures.
+- **Rejecting a brief that contains only `#` comment lines.** Rejected: Markdown has no comment
+  grammar, so the only defensible rule is "some non-whitespace character", which is what
+  `grep -q '[^[:space:]]'` checks. A `#` rule would import the settings-file grammar into a Markdown
+  file and would make a legitimately commented-out brief layout FAIL for a reason rule 3 does not state.
+- **Checking `[ -r ]` instead of reading the file.** Rejected: `-r` is true for a directory too, so it
+  would not close the 49a case; the `cat` + exit-status shape is what cases 48a/48b already use.
 
 ## Subtasks
 
@@ -97,9 +131,11 @@ resolutions are listed below.
 
 ## Done when
 
+All four are met on this branch, measured (not estimated):
+
 - `./scripts/test.sh` prints `4 checks, 4 green` and exits 0.
-- `./scripts/test-validate.sh` reports the measured new count (51 PASS lines: 49 case numbers) with
-  0 failed, and `KENSHIMOD_NO_SELFTEST=1` gives 46.
+- `./scripts/test-validate.sh` reports 51 passed, 0 failed (49 case numbers, 51 PASS lines) and
+  `KENSHIMOD_NO_SELFTEST=1` gives 46 passed, 0 failed.
 - Fixtures 49a, 49b, 49c each FAIL against the pre-fix gate and PASS after it, quoted in the plan
   note and the changelog entry.
 - `result.md` names 0.14 as the chosen step and states that the `.mod` binary still requires FCS by
