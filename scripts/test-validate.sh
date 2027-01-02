@@ -22,6 +22,8 @@
 # settings file" instead of printing grep's error and still reporting OK (cases 48a/48b),
 # the AGENTS.md brief required in every mod directory (cases 44, 45a/45b), and a brief that
 # is a directory, unreadable or whitespace-only FAILs instead of printing OK (49a/49b/49c),
+# mod evidence must be a regular file - a directory named x.mod does not count (50a) while a
+# real scripts/init/*.lua still does next to such a decoy directory (50b),
 # and scripts/test.sh itself (cases 33-36): it runs all four checks from any cwd, a RED check does
 # not stop the run, a missing check script is reported RED with exit 1, and every check script in
 # scripts/ appears in its run_check lines,
@@ -507,6 +509,18 @@ fixture 49c blankbrief
 printf '   \n\t\n' > "$TMP/49c/mods/blankbrief/AGENTS.md"
 run_validate 49c
 check 49c 1 '^FAIL blankbrief: missing a non-empty AGENTS.md brief \(AGENTS.md rule 3\)$'
+
+# ---- case 50: mod evidence must be a FILE, not a directory named x.mod ----
+# 50a. a directory named x.mod is the only thing in the mod dir; find -name '*.mod'
+# matched it and the mod printed OK. 50b. false-positive guard: a real scripts/init/x.lua
+# still counts next to the decoy directory.
+fixture 50a dirmodonly
+mkdir "$TMP/50a/mods/dirmodonly/x.mod"
+fixture 50b dirdecoy
+mkdir -p "$TMP/50b/mods/dirdecoy/scripts/init"
+printf 'function f()\nend\n' > "$TMP/50b/mods/dirdecoy/scripts/init/x.lua"
+mkdir "$TMP/50b/mods/dirdecoy/x.mod"
+check_two 50a 1 '^FAIL dirmodonly: needs a \.mod file, scripts/init/\*\.lua or records/\*\.json$' 50b 0 '^OK$'
 
 echo "-----"
 echo "$pass passed, $fail failed"
