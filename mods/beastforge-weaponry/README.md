@@ -137,6 +137,10 @@ enforced as of 0.12 and pinned by `test-validate.sh` cases 44 and 45a/45b, and s
 and exits 1. A `README.md` on its own does not count — rule 3 names `AGENTS.md` — and as of 0.14 the
 gate actually opens the brief: an `AGENTS.md` that is a directory or that `cat` cannot read FAILs with
 `cannot read brief: <reason>`, and one containing only spaces and tabs FAILs as no brief at all.
+The evidence rule is now a file rule too (`test-validate.sh` cases 50a/50b, 0.15): a `.mod`, a
+`scripts/init/*.lua` or a `records/*.json` must be an actual file, so this directory qualifies through
+its records and init script, and a folder named `beastforge-weaponry.mod` would not count as the `.mod`
+until a human builds the real one in the FCS.
 
 Changelog: [CHANGELOG-beastforge-weaponry.md](../CHANGELOG-beastforge-weaponry.md)
 (at the repo root, per the docs/mod-workflow.md layout convention).

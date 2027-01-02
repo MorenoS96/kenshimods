@@ -1,5 +1,89 @@
 # Changelog — Beastforge Weaponry
 
+## 0.15 — a directory named x.mod is no longer mod evidence (2027-01-02)
+
+Repo-wide harness changes are recorded here because this is the repo's only changelog
+(precedent: the 0.6, 0.9, 0.10, 0.11, 0.12, 0.13 and 0.14 entries).
+
+- **The gap**: check 1 of `scripts/validate.sh`'s `for dir in mods/*/` loop decides whether a mod
+  directory has *any* evidence at all, and it matched by name alone:
+
+  ```sh
+  if ! find "$dir" -name '*.mod' -o -path '*/scripts/init/*.lua' -o -path '*/records/*.json' | grep -q .; then
+    echo "FAIL $name: needs a .mod file, scripts/init/*.lua or records/*.json"; fail=1
+  fi
+  ```
+
+  `find -name '*.mod'` has no `-type` filter, so it matches a **directory** named `x.mod`. A mod
+  directory holding nothing but a folder called `x.mod` therefore passed AGENTS.md rule 4's evidence
+  check. Reproduced on this machine against the gate as of commit `9df65b0` (the HEAD before this
+  fix), in a throwaway tree (`/tmp/modgap50/tree`) whose only mod dir is `mods/dirmodonly/` with an
+  `AGENTS.md` brief and a **directory** named `x.mod`:
+
+  ```
+  $ cd /tmp/modgap50/tree && bash pre-0.15-validate.sh
+  OK
+  exit=0
+  ```
+
+- **Red first**: cases 50a/50b were written into `scripts/test-validate.sh` before the patch and run
+  against the unpatched gate in a copy of the branch (`/tmp/redrepo50`) with `scripts/validate.sh`
+  checked out at `9df65b0`:
+
+  ```
+  FAIL 50a/50b: got 0/OK and 0/OK
+  -----
+  48 passed, 4 failed          # exit 1; 33, 34a and 34b are the usual test.sh collateral
+  ```
+
+  Only 50a is genuinely red. 50b — a real `scripts/init/x.lua` next to the same decoy directory —
+  already passed unpatched, which is the point: it is the false-positive guard proving a genuine
+  `.lua` still counts after the change.
+
+- **The fix**, one line (parentheses are load-bearing: without them `-type f` binds only to the first
+  term):
+
+  ```sh
+  # The evidence must be a FILE: find -name '*.mod' matches a directory named x.mod.
+  if ! find "$dir" -type f \( -name '*.mod' -o -path '*/scripts/init/*.lua' -o -path '*/records/*.json' \) | grep -q .; then
+  ```
+
+  The FAIL message is unchanged word for word, so fixture 1's assertion stays pinned as it is.
+  Only check 1 gets `-type f`. The settings, Lua and records loops deliberately keep matching
+  directory-shaped fixtures (cases 46a, 47, 48a) so their own checks still report `cannot read
+  settings file`, `cannot read Lua file` and `invalid JSON` — the decision recorded in 0.13 and 0.14
+  stands, and an empty `.mod` is still valid evidence (fixture 6).
+
+- **What was pinned** (one `check_two` line for the pair):
+  - 50a `dirmodonly`: an `AGENTS.md` brief plus a **directory** named `x.mod` and nothing else → exit
+    1, `^FAIL dirmodonly: needs a \.mod file, scripts/init/\*\.lua or records/\*\.json$`.
+  - 50b `dirdecoy`: brief plus a balanced `scripts/init/x.lua` **and** the decoy directory → exit 0,
+    `OK`.
+
+  The same throwaway tree, run through the patched gate, reports:
+
+  ```
+  FAIL dirmodonly: needs a .mod file, scripts/init/*.lua or records/*.json
+  exit=1
+  ```
+
+  and the real repo's mod directory still prints `OK`, exit 0.
+
+- **Verification, run on this branch**: `./scripts/test.sh` → `4 checks, 4 green`, exit 0;
+  `./scripts/test-validate.sh` → `52 passed, 0 failed`, exit 0 — 50 case numbers, 52 assertions
+  (case 34 still prints `PASS 34a` and `PASS 34b` as two `check` calls; 15a/15b, 18a/18b, 24a/24b,
+  27a/27b, 29a/29b, 32a/32b, 38a/38b, 40a/40b, 41a/41b, 43a/43b, 45a/45b, 46a/46b, 48a/48b, 49a/49b
+  and now 50a/50b each print one `check_two` line), up from 49 case numbers / 51 assertions in 0.14.
+  `KENSHIMOD_NO_SELFTEST=1 ./scripts/test-validate.sh` prints `47 passed, 0 failed` (was 46).
+  `./scripts/test-records.py` prints `OK: 8 weapons, 12 benches, 13 settings` and
+  `./scripts/test-lua-settings.py` prints `19 passed, 0 failed` (lupa present on this machine).
+  Suite time measured three runs here: 9.22 s / 8.68 s / 8.34 s for `test-validate.sh`, and
+  `./scripts/test.sh` timed 8.58 s — the one extra fixture run (50a/50b) is within the noise of
+  0.14's 8.78 s / 9.26 s / 9.27 s.
+- See [docs/plans/mod-evidence-must-be-a-file.md](docs/plans/mod-evidence-must-be-a-file.md).
+- **Still TODO, by a human** (unchanged from 0.10): the `beastforge-weaponry.mod` binary in the FCS,
+  and real Beastforge meshes — the records still use vanilla placeholder meshes.
+
 ## 0.14 — the brief gate now reads the brief (2027-01-01)
 
 Repo-wide harness changes are recorded here because this is the repo's only changelog
