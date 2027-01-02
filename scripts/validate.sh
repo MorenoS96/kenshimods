@@ -9,7 +9,8 @@ for dir in mods/*/; do
   name=$(basename "$dir")
   if [ "$name" = "scripts" ]; then continue; fi
 
-  if ! find "$dir" -name '*.mod' -o -path '*/scripts/init/*.lua' -o -path '*/records/*.json' | grep -q .; then
+  # The evidence must be a FILE: find -name '*.mod' matches a directory named x.mod.
+  if ! find "$dir" -type f \( -name '*.mod' -o -path '*/scripts/init/*.lua' -o -path '*/records/*.json' \) | grep -q .; then
     echo "FAIL $name: needs a .mod file, scripts/init/*.lua or records/*.json"; fail=1
   fi
 
