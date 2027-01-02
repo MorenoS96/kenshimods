@@ -333,3 +333,38 @@
   settings`; `test-lua-settings.py` `19 passed, 0 failed`.
 - Resolved (auto): this step touched only the seven named docs; nothing under `scripts/` was
   modified, so subtask 1's commit stands on its own.
+
+## 0.15 docs round (changelog, README, AGENTS.md, mod README, plan note)
+
+- Resolved (auto): only check 1 gets `-type f`. The settings, Lua and records loops keep matching
+  directory-shaped fixtures (cases 46a, 47, 48a) so their own checks still name the directory — the
+  0.13/0.14 decision stands, and all 51 pre-existing assertions were re-measured green after the patch.
+- Resolved (auto): the FAIL message is reused word for word (`needs a .mod file, scripts/init/*.lua or
+  records/*.json`), because fixture 1 already pins it and 0.14 set the precedent of not extending a
+  pinned message; naming the impostor directory was rejected.
+- Resolved (auto): an empty `.mod` stays valid evidence — fixture 6 pins an empty `spacesettings.mod`,
+  and rule 4 only says a mod has a `.mod`; making it non-empty would be a second behaviour change.
+- Resolved (auto): unreadable files are still caught by their own checks (`cannot read Lua file`,
+  `invalid JSON`, `cannot read settings file`, `cannot read brief`), so `-type f` on check 1 needs no
+  readability test — the gate never reads `.mod` content (it is the FCS binary, AGENTS.md rule 2).
+- Resolved (auto): the `-type f` terms are parenthesised, otherwise the filter binds only to
+  `-name '*.mod'` and the `-path` alternatives stay unfiltered.
+- Resolved (auto): the stale docs found while reading this job are deferred, not fixed here:
+  `docs/kenshilua-scripting.md`'s "API surface" table names `BindingsReference.md` and friends that
+  are not in `docs/`, CHANGELOG 0.3 cites `mods/beastforge-weaponry_settings.txt` while the file is at
+  `mods/beastforge-weaponry/beastforge-weaponry_settings.txt`, and
+  `docs/plans/validate-records-fixtures.md` still says `test.sh` has no test (closed by 0.9, cases
+  33–36). `docs/plans/*` are historical job records, so the stale line stays as its own job wrote it.
+- Resolved (auto): an empty `scripts/init/x.lua` as the only evidence still passes check 1 (measured:
+  brief + zero-byte `scripts/init/x.lua` prints `OK`, exit 0, and the Lua loop skips it with
+  `-size +0`) — recorded as the next job's follow-up in docs/plans/mod-evidence-must-be-a-file.md.
+- Resolved (auto): the counts written into the changelog, README and AGENTS.md were measured on this
+  branch, not copied from the prompt: `./scripts/test.sh` `4 checks, 4 green` exit 0;
+  `./scripts/test-validate.sh` `52 passed, 0 failed` (50 case numbers, 52 assertions);
+  `KENSHIMOD_NO_SELFTEST=1` `47 passed, 0 failed`; `test-records.py` `OK: 8 weapons, 12 benches, 13
+  settings`; `test-lua-settings.py` `19 passed, 0 failed` (lupa installed) — matching the prompt's
+  50/52 and 46→47 figures.
+- Resolved (auto): this step touched only the seven named docs; nothing under `scripts/` was modified,
+  so subtask 1's commit (`5fac90c`) is the only code change in the job.
+- No Kenshi, FCS or Lua runtime was needed: the gate is bash and coreutils. The
+  `beastforge-weaponry.mod` binary and real meshes stay human steps (AGENTS.md rule 2).

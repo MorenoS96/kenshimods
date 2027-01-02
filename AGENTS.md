@@ -8,7 +8,7 @@ is the short operating contract.
 ```
 docs/                    # research: mod format, FCS, KenshiLua API, load order
 mods/<modname>/          # one directory per mod, mirrors the game's mods/ layout
-  <modname>.mod          # FCS data file (binary; created by a human in FCS)
+  <modname>.mod          # FCS data file — a regular FILE, binary; created by a human in FCS
   scripts/init/*.lua     # KenshiLua scripts, auto-run on game start
   scripts/*.lua          # helper scripts, required from init
   <settings>.txt         # user tunables: KEY=value, one per line, # comments only
@@ -81,12 +81,16 @@ settings loop prints `cannot read settings file: <reason>` when `grep` exits 2. 
 check reads the brief too: a `AGENTS.md` that is a directory or that `cat` cannot open reports
 `cannot read brief: <reason>`, and a brief of only spaces and tabs reports the same
 `missing a non-empty AGENTS.md brief (AGENTS.md rule 3)` as a missing one. Rule 3's wording above is
-unchanged — the gate just stops accepting bytes that are not a readable brief.
+unchanged — the gate just stops accepting bytes that are not a readable brief. Since 0.15 the
+rule-4 evidence check requires a regular **file**: a directory named `*.mod` is not a `.mod`, so a mod
+dir holding only a directory called `x.mod` FAILs with `needs a .mod file, scripts/init/*.lua or
+records/*.json`, while a real `scripts/init/*.lua` beside that decoy directory still counts (cases
+50a/50b).
 
 `test-validate.sh` builds fixture mod dirs in a temp dir, runs `validate.sh`
-with cwd there, and prints `PASS`/`FAIL` per case. All 49 case numbers — 51 assertions, since
+with cwd there, and prints `PASS`/`FAIL` per case. All 50 case numbers — 52 assertions, since
 34 is the pair 34a/34b printed as two lines (38a/38b, 40a/40b, 41a/41b, 43a/43b, 45a/45b, 46a/46b,
-48a/48b and 49a/49b each count as one
+48a/48b, 49a/49b and 50a/50b each count as one
 `check_two`) — pass and pin the validator's behaviour (records validation — the top level must be an object, at least
 one array must be non-empty, every element an object with non-empty `name` and
 `string_id`, and a `weapons` array additionally needs `scrap`/`bench`/`skill`, an integer
@@ -98,7 +102,9 @@ short strings (41a/41b), nested settings files, the required `AGENTS.md` brief (
 a directory named `scripts/init/x.lua` FAILing with `cannot read Lua file` (46a/46b), a directory
 named `records/x.json` FAILing with `invalid JSON` (47), a directory named `settings.txt` FAILing
 with `cannot read settings file` (48a/48b), and a brief that is a directory or unreadable FAILing with
-`cannot read brief` while a whitespace-only `AGENTS.md` FAILs as no brief at all (49a/49b, 49c)) —
+`cannot read brief` while a whitespace-only `AGENTS.md` FAILs as no brief at all (49a/49b, 49c), and
+a directory named `x.mod` no longer counting as mod evidence while a real `scripts/init/*.lua` still
+does (50a/50b)) —
 and cases 42 and 43a/43b pin
 `test-records.py`'s mesh resolution: weapon and bench meshes are checked against the game install,
 and `./mods/<mod>/...` paths are also resolved against the Steam Workshop download; the whole check
